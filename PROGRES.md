@@ -1,0 +1,67 @@
+﻿# Progres Video Booth 360
+
+Diperbarui: 7 Oktober 2026 (Asia/Jakarta). Status: kamera/render Android dan upload Google Drive akun nyata teruji.
+
+## Sudah diimplementasikan
+
+- Pilihan resolusi per event **720p (720 × 1280), 1080p (1080 × 1920), dan 4K (2160 × 3840)**, 30 fps hasil. 1080p tetap bawaan event lama/baru. Kamera meminta profil yang sesuai; pilihan 4K mengubah permintaan FPS menjadi 30 dan bisa diatur lagi jika HP mendukung 60. PNG dinormalisasi ke resolusi yang dipilih. Peringatan muncul bila resolusi sumber lebih rendah dan hasil diperbesar.
+- Flutter Android/iOS, event lokal SQLite, editor tiga pola 2x/slow dan hitungan durasi langsung.
+- Impor MP3, titik awal, volume, loop, fade; impor PNG transparan dan normalisasi frame portrait.
+- Kamera HP, countdown/cue remote motor manual, auto stop, review dan ekspor MP4.
+- Renderer Android Media3 dan kode renderer iOS AVFoundation.
+- Antrean render/upload terpisah, pemulihan saat aplikasi dibuka kembali, retry upload resumable dengan ID tetap.
+- Google OAuth dan folder event publik melalui link, slot QR sesi sebelum upload, QR video setelah verifikasi ukuran/MD5.
+- Perlindungan klip terputus: simpan rekaman asli untuk diekspor, tanpa otomatis merender preset yang terlalu panjang.
+- Panduan OAuth, pengujian perangkat, dan script menjalankan Flutter.
+
+## Bukti pengujian
+
+- Android debug APK berhasil dibangun dan dipasang pada **Redmi Note 12 Pro 4G / 2209116AG, Android 13, arm64**.
+- Kamera nyata merekam portrait **1080x1920**, sekitar 29-30 fps pada permintaan 30 fps.
+- Enam render nyata berhasil: ketiga preset dengan audio kamera, lalu ketiga preset dengan MP3 loop/fade dan PNG.
+
+| Preset | Target | Audio kamera | MP3 loop | Waktu render |
+|---|---:|---:|---:|---:|
+| 2x-slow-2x | 8.000 ms | 8.009 ms | 8.021 ms | 4,5-5,4 dtk |
+| 2x-slow | 9.000 ms | 9.012 ms | 9.020 ms | 3,8-4,4 dtk |
+| 2x-slow-2x-slow | 14.000 ms | 14.004 ms | 14.012 ms | 6,0-6,9 dtk |
+
+- Semua hasil 1080x1920, selisih maksimal 21ms (di bawah satu frame/34ms).
+- Bug ekor audio AAC yang membuat hasil terlalu panjang telah diperbaiki: durasi track video dibatasi dan paket audio di luar akhir komposisi tidak ditulis.
+- Android memakai batas maksimum 30fps dengan frame rate variabel; slow dari sumber 30fps menghasilkan rata-rata sekitar 16-19fps. Belum berupa file CFR 30fps dengan frame duplikat.
+- Bukti log: `device-test.log`. MP4 hasil disalin ke `test-artifacts/files/device-test-1791304013038/captures/`.
+- **19 tes lokal lulus**, termasuk antrean, penyimpanan klip terputus, upload tiruan dan alur layar. `flutter analyze` pada 7 Oktober selesai tanpa masalah, termasuk uji upload sintetis baru (`analyze.log`).
+- Alur operator nyata event → countdown → kamera → render → review lulus. Permintaan 60fps menghasilkan **59fps**, sumber 8.393ms dan hasil 8.000ms. Bukti: `operator-device-test.log`.
+- Pemutaran hasil di halaman review lulus. Frame pada 0,5 / 7,5 / 13,5 detik membuktikan PNG merah di atas dan biru di bawah tertanam pada MP4. Bukti: `playback-device-test.log` dan `test-artifacts/files/operator-test-1791304336744/`.
+- OAuth Web sudah dikonfigurasi dari ID pengguna; Android package/SHA-1 sesuai pendaftaran pengguna. APK dengan konfigurasi Google berhasil dibangun dan dipasang. Uji langsung berhenti saat izin Drive dengan `GoogleSignInException ... Cancelled by user`, sebelum pembuatan folder/upload. Bukti: `drive-live-test.log`.
+- Uji upload langsung memakai video sintetis bertuliskan TEST UPLOAD, tanpa membaca rekaman kamera. Helper generator hanya aktif pada build debug.
+- Setelah akun ditambahkan ke Test users, **uji Drive nyata lulus** pada Redmi: login, folder publik, upload resumable yang kehilangan satu respons chunk, melanjutkan dengan ID file tetap, upload ulang tanpa duplikasi, serta unduhan tanpa login dengan MD5 identik (**5.811.162 byte**). Bukti: `drive-live-retry.log` (`All tests passed`, 51 detik).
+- **Uji resolusi nyata lulus di Redmi:** sumber 720 × 1280 / 30 fps dirender 720 × 1280; sumber 2160 × 3840 / 29 fps dirender 2160 × 3840. Kedua hasil 1.500 ms sesuai target. Bukti: `resolution-device.log`. Uji ini lokal dan tidak mengunggah klip kamera.
+- [Folder uji publik](https://drive.google.com/drive/folders/1zkuc08NhxEeiKpejT1HTo_Xp6lrc6-GT) dan [video sintetis](https://drive.google.com/file/d/1SF4Qz58eBUgakiv497Q9haC53ZsvvbV5/view). Folder khusus tes terpisah dari event operator.
+
+## Belum selesai
+
+- Pengujian pemilih MP3/PNG oleh operator dan penggunaan beruntun pada Redmi.
+- Pemeriksaan visual/audio file hasil secara lengkap (tes durasi/resolusi sudah lulus).
+- Scan QR pada HP klien dan uji beberapa sesi event dengan operator. Akses unduhan anonim sudah terbukti melalui HTTP tanpa token/cookie; pemindaian kamera HP klien belum dilakukan.
+- Folder Drive lama melalui link belum bisa dipilih; versi ini membuat folder event sendiri menggunakan scope drive.file.
+- Build iOS memerlukan Mac/Xcode dan iPhone. Kode Swift belum dikompilasi.
+- Aplikasi harus tetap aktif untuk menyelesaikan antrean; belum memakai background service OS.
+- Distribusi toko aplikasi/signing release belum disiapkan.
+
+## Lingkungan
+
+Flutter 3.47.6 / Dart 3.13.5 di C:\dev\flutter; Android SDK di C:\dev\android-sdk; Java 21. Emulator belum digunakan karena virtualisasi BIOS nonaktif. Redmi USB sudah terotorisasi. Workspace belum berupa repository Git.
+
+APK release arm64 dengan konfigurasi Google berhasil dibangun (20,7 MB), sertifikat SHA-1 cocok dengan Android OAuth. Build masih menggunakan debug signing. Optimasi R8 memakan sekitar 7 menit dan menekan RAM laptop; konfigurasi Gradle untuk build berikutnya dibatasi heap 3GB dan dua worker. Bukti: `build-google-release.log`.
+
+**Penyerahan perangkat terbaru:** `build/app/outputs/flutter-apk/app-release.apk` versi **0.1.1 (build 2)** berhasil dipasang ke Redmi dengan `adb install -r` (`Success`), tanpa uninstall. Aplikasi normal `lib/main.dart` diluncurkan (`Status: ok`); Android menampilkan pemilihan akun Google. Paket di HP terverifikasi `versionCode=2` dan `versionName=0.1.1`. SHA-1 APK tetap cocok dengan Android OAuth. APK arm64 ini untuk Redmi dan perangkat arm64, belum APK universal/toko aplikasi. Bukti build: `resolution-build-release.log`.
+
+Perubahan resolusi lolos **20 tes lokal** (`resolution-all-tests.log`), analisis Flutter tanpa masalah (`resolution-analyze.log`), serta tes kamera/render 720p dan 4K pada Redmi (`resolution-device.log`). Kode iOS tetap belum dibangun di Mac. Pada Redmi, 4K direkam sekitar 29 fps saat diminta 30 fps; pilihan 4K 60 fps belum diuji.
+
+## Melanjutkan
+
+1. Di aplikasi normal, hubungkan akun Google pada Pengaturan, buat event, lalu siapkan folder Drive.
+2. Verifikasi MP3/PNG melalui pemilih file, audio hasil, gerakan rig, beberapa sesi beruntun dan QR pada HP klien.
+3. Jika mengulang integration test, gunakan `--no-uninstall` dan konfigurasi Google; setelahnya pasang kembali APK normal. Build release jalankan tanpa `--no-pub` agar plugin integration_test tidak tertinggal dalam generated registrant.
+4. Jalankan build/uji iOS pada Mac; siapkan OAuth iOS dan signing distribusi.
