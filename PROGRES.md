@@ -1,6 +1,23 @@
-﻿# Progres Video Booth 360
+# Progres Video Booth 360
 
 Diperbarui: 7 Oktober 2026 (Asia/Jakarta). Status: kamera/render Android dan upload Google Drive akun nyata teruji.
+
+## Pengerjaan terbaru: 0.2.0 Arfaka / boomerang / filter
+
+- Kode Android boomerang ditambahkan: hasil pola maju diikuti reverse sekali; total durasi dua kali, MP3 maju/loop sepanjang hasil, audio kamera hanya maju. Reverse memakai MediaCodec/EGL dengan satu bitmap per langkah, lalu Media3 menggabungkan kedua bagian. Progress dibagi per tahap; cancel memiliki token agar callback sesi lama tidak menyelesaikan sesi baru; file antara dibersihkan.
+- Pilihan Original, Warm, Cool, Vivid, Hitam putih + intensitas. PNG dipasang setelah filter. Model disimpan dalam snapshot sesi, kompatibel dengan event lama.
+- Logo Arfaka di beranda dan ikon Android A/tiga warna/latar putih. Aset PNG beserta asal/prompt ringkas ada di `assets/brand/README.md`; ikon adaptive memiliki inset untuk mask launcher.
+- **21 tes lokal lulus** tanpa update golden (`effects-unit-final.log`), termasuk pengaturan boomerang/filter melalui UI dan total durasi. Golden beranda diperiksa visual: logo terlihat, tombol Buat event terlihat pada layar 360x800.
+- Build debug berhasil dan terpasang tanpa uninstall. **Uji render awal lulus di Redmi:** forward 2.500ms, boomerang + MP3 5.000ms, mono + boomerang 5.000ms, audio kamera + boomerang 5.002ms. Warm/Cool/Vivid masing-masing 2.500ms. Output 4K pendek 2.160 × 3.840 / 1.000ms. Bukti `effects-device.log`. Uji sempat menunggu compositor karena HP terkunci; tes native berikutnya tidak menunggu frame UI.
+- `integration_test/effects_device_test.dart` menguji pola 2x/slow/2x, reverse, MP3, mono/PNG, audio kamera, filter warna, 4K pendek dan cancel/recovery. Fixture sintetis sudah di `files/effects-source.mp4` dan `files/effects-music.mp3` pada HP (dipindahkan setelah debug terpasang). Tidak ada upload untuk pengujian ini.
+- **Verifier gambar/audio lulus** (`effects-verification.log`, `test-artifacts/effects/verification.json`): rata-rata selisih RGB frame reverse dengan pasangan maju 0,645/255, sedangkan urutan maju yang salah 3,322/255. Mono benar pada kedua bagian, PNG tetap merah di atas/biru di bawah, RMS musik pada bagian reverse 0,0648 dan audio kamera 0 (hening). Ini membuktikan isi gambar/audio, bukan hanya metadata durasi.
+- **Performa awal:** hasil boomerang 5 detik pada 720p membutuhkan sekitar 20–26 detik; hasil 4K 1 detik sekitar 9 detik. Reverse masih memakai pencarian frame per timestamp, belum dioptimalkan untuk antrean booth padat. Uji 4K panjang/ketahanan panas belum dilakukan.
+- Analisis Flutter bersih (`effects-analyze-final.log`). APK release arm64 0.2.0 build 3 berhasil dibangun, 24.278.824 byte (`effects-release.log`), SHA-1 tetap sesuai OAuth.
+- **Tes akhir lulus seluruhnya** dalam 1 menit 42 detik (`effects-device-final.log`), termasuk cancel saat reverse, pembersihan kedua file antara dan render sesi berikutnya. Verifier gambar/audio dijalankan ulang pada hasil akhir dan tetap PASS.
+- **APK normal 0.2.0 sudah dipasang pada Redmi** dengan `adb install -r` → `Success`, tanpa uninstall. `am start -W` → `Status: ok`; paket terverifikasi `versionCode=3`, `versionName=0.2.0`. HP tidak ditinggalkan dengan aplikasi khusus integration test. Event/media operator tidak dihapus.
+- iOS tetap ditunda; Swift menolak efek baru secara eksplisit agar tidak menghasilkan video yang diam-diam mengabaikan pengaturan.
+
+Cara mencoba: buka aplikasi → event → Pengaturan event → Efek video → aktifkan Boomerang/pilih filter → Simpan event → rekam sesi baru. Beranda sudah diperiksa lewat golden; tampilan launcher pada layar HP yang terkunci masih perlu dilihat operator. Uji gerakan rig/aset event sesungguhnya dan sesi beruntun tetap diperlukan untuk penerimaan operator.
 
 ## Sudah diimplementasikan
 
@@ -51,11 +68,11 @@ Diperbarui: 7 Oktober 2026 (Asia/Jakarta). Status: kamera/render Android dan upl
 
 ## Lingkungan
 
-Flutter 3.47.6 / Dart 3.13.5 di C:\dev\flutter; Android SDK di C:\dev\android-sdk; Java 21. Emulator belum digunakan karena virtualisasi BIOS nonaktif. Redmi USB sudah terotorisasi. Workspace belum berupa repository Git.
+Flutter 3.47.6 / Dart 3.13.5 di C:\dev\flutter; Android SDK di C:\dev\android-sdk; Java 21. Emulator belum digunakan karena virtualisasi BIOS nonaktif. Redmi USB sudah terotorisasi. Repository Git lokal sudah dibuat, baseline 0.1.1 pada commit `5eafbae`; push GitHub masih menunggu autentikasi.
 
 APK release arm64 dengan konfigurasi Google berhasil dibangun (20,7 MB), sertifikat SHA-1 cocok dengan Android OAuth. Build masih menggunakan debug signing. Optimasi R8 memakan sekitar 7 menit dan menekan RAM laptop; konfigurasi Gradle untuk build berikutnya dibatasi heap 3GB dan dua worker. Bukti: `build-google-release.log`.
 
-**Penyerahan perangkat terbaru:** `build/app/outputs/flutter-apk/app-release.apk` versi **0.1.1 (build 2)** berhasil dipasang ke Redmi dengan `adb install -r` (`Success`), tanpa uninstall. Aplikasi normal `lib/main.dart` diluncurkan (`Status: ok`); Android menampilkan pemilihan akun Google. Paket di HP terverifikasi `versionCode=2` dan `versionName=0.1.1`. SHA-1 APK tetap cocok dengan Android OAuth. APK arm64 ini untuk Redmi dan perangkat arm64, belum APK universal/toko aplikasi. Bukti build: `resolution-build-release.log`.
+**Riwayat penyerahan 0.1.1:** `build/app/outputs/flutter-apk/app-release.apk` versi **0.1.1 (build 2)** berhasil dipasang ke Redmi dengan `adb install -r` (`Success`), tanpa uninstall. Aplikasi normal `lib/main.dart` diluncurkan (`Status: ok`); Android menampilkan pemilihan akun Google. Paket di HP terverifikasi `versionCode=2` dan `versionName=0.1.1`. SHA-1 APK tetap cocok dengan Android OAuth. APK arm64 ini untuk Redmi dan perangkat arm64, belum APK universal/toko aplikasi. Bukti build: `resolution-build-release.log`.
 
 Perubahan resolusi lolos **20 tes lokal** (`resolution-all-tests.log`), analisis Flutter tanpa masalah (`resolution-analyze.log`), serta tes kamera/render 720p dan 4K pada Redmi (`resolution-device.log`). Kode iOS tetap belum dibangun di Mac. Pada Redmi, 4K direkam sekitar 29 fps saat diminta 30 fps; pilihan 4K 60 fps belum diuji.
 

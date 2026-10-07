@@ -60,6 +60,12 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(BoothApp(services: app));
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage('assets/brand/arfaka-logo.png'),
+          tester.element(find.byType(Scaffold).first),
+        ),
+      );
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(MaterialApp),
@@ -82,6 +88,19 @@ void main() {
         matchesGoldenFile('goldens/event_editor.png'),
       );
       await tester.scrollUntilVisible(
+        find.text('Boomerang · maju lalu mundur'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Boomerang · maju lalu mundur'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Original'));
+      await tester.tap(find.text('Original'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Warm').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Kekuatan filter 70%'), findsOneWidget);
+      await tester.scrollUntilVisible(
         find.text('Resolusi video hasil'),
         400,
         scrollable: find.byType(Scrollable).first,
@@ -99,7 +118,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.events.single.name, 'Event Pengujian');
       expect(store.events.single.recipe.sourceMs, 9000);
-      expect(store.events.single.recipe.outputMs, 9000);
+      expect(store.events.single.recipe.outputMs, 18000);
+      expect(store.events.single.recipe.boomerang, isTrue);
+      expect(store.events.single.recipe.filter, 'warm');
       expect(store.events.single.recipe.width, 720);
       expect(store.events.single.recipe.height, 1280);
       expect(tester.takeException(), isNull);

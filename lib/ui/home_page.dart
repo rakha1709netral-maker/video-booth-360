@@ -28,7 +28,7 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  ['360 STUDIO', 'Antrean hasil', 'Pengaturan'][tab],
+                  ['ARFAKA 360', 'Antrean hasil', 'Pengaturan'][tab],
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -93,6 +93,25 @@ class _HomePageState extends State<HomePage> {
   Widget _events(AppServices app) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
     children: [
+      Container(
+        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(bottom: 24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: ClipRect(
+          child: Align(
+            heightFactor: .76,
+            child: Image.asset(
+              'assets/brand/arfaka-logo.png',
+              width: double.infinity,
+              fit: BoxFit.fitWidth,
+              semanticLabel: 'Arfaka Visual Studio',
+            ),
+          ),
+        ),
+      ),
       Text(
         'Siap untuk putaran\nberikutnya.',
         style: Theme.of(context).textTheme.headlineLarge,
@@ -104,6 +123,7 @@ class _HomePageState extends State<HomePage> {
       ),
       if (app.store.events.isEmpty)
         EmptyState(
+          verticalPadding: 20,
           icon: Icons.threesixty_rounded,
           title: 'Mulai dari event pertama',
           description: 'Atur pola gerak video, musik, dan frame. Kamu bisa merekam meski sedang offline.',
@@ -293,7 +313,7 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 24),
       const Center(
         child: Text(
-          'Video Booth 360 · 0.1.1',
+          'Arfaka Video Booth 360 · 0.2.0',
           style: TextStyle(color: Colors.white38),
         ),
       ),

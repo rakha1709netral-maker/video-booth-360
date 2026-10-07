@@ -30,6 +30,9 @@ class RenderRecipe {
     this.width = 1080,
     this.height = 1920,
     this.fps = 30,
+    this.boomerang = false,
+    this.filter = 'original',
+    this.filterStrength = .7,
   }) : segments = List.unmodifiable(segments);
 
   final List<SpeedSegment> segments;
@@ -44,6 +47,16 @@ class RenderRecipe {
   final int width;
   final int height;
   final int fps;
+  final bool boomerang;
+  final String filter;
+  final double filterStrength;
+  static const filters = {
+    'original': 'Original',
+    'warm': 'Warm',
+    'cool': 'Cool',
+    'vivid': 'Vivid',
+    'mono': 'Hitam putih',
+  };
   String get resolutionLabel => switch (width) {
     720 => '720p',
     2160 => '4K',
@@ -51,8 +64,9 @@ class RenderRecipe {
   };
   int get sourceMs =>
       segments.fold(0, (sum, segment) => sum + segment.sourceMs);
-  int get outputUs =>
+  int get forwardUs =>
       (segments.fold<double>(0, (sum, s) => sum + s.outputMs) * 1000).round();
+  int get outputUs => forwardUs * (boomerang ? 2 : 1);
   double get outputSeconds => outputUs / 1000000;
   int get outputMs => (outputUs / 1000).round();
 
@@ -97,6 +111,12 @@ class RenderRecipe {
       return 'Volume musik tidak valid.';
     }
     if (fadeMs < 0 || fadeMs > 5000) return 'Fade maksimal 5 detik.';
+    if (!filters.containsKey(filter) ||
+        !filterStrength.isFinite ||
+        filterStrength < 0 ||
+        filterStrength > 1) {
+      return 'Pengaturan filter tidak valid.';
+    }
     if (!((width == 720 && height == 1280) ||
             (width == 1080 && height == 1920) ||
             (width == 2160 && height == 3840)) ||
@@ -122,6 +142,9 @@ class RenderRecipe {
     'width': width,
     'height': height,
     'fps': fps,
+    'boomerang': boomerang,
+    'filter': filter,
+    'filterStrength': filterStrength,
   };
   RenderRecipe withChanges(Json changes) =>
       RenderRecipe.fromJson({...toJson(), ...changes});
@@ -140,6 +163,9 @@ class RenderRecipe {
     width: (json['width'] as num?)?.toInt() ?? 1080,
     height: (json['height'] as num?)?.toInt() ?? 1920,
     fps: (json['fps'] as num?)?.toInt() ?? 30,
+    boomerang: json['boomerang'] as bool? ?? false,
+    filter: json['filter'] as String? ?? 'original',
+    filterStrength: (json['filterStrength'] as num?)?.toDouble() ?? .7,
   );
 }
 

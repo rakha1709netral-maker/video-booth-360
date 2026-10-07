@@ -53,7 +53,11 @@ class MediaEngine {
       _ => 16000000,
     };
     final estimatedBytes =
-        recipe.outputSeconds * estimatedBitrate / 8 + 100 * 1024 * 1024;
+        recipe.outputSeconds *
+            estimatedBitrate /
+            8 *
+            (recipe.boomerang ? 3 : 1) +
+        100 * 1024 * 1024;
     if (await freeBytes(output.parent.path) < estimatedBytes) {
       throw StateError('Ruang penyimpanan tidak cukup untuk render.');
     }

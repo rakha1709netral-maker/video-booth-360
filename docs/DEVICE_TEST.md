@@ -29,3 +29,24 @@ Tes integrasi menyimpan klip/output pada direktori `device-test-*` terpisah. Jan
 ## iOS
 
 Build di Mac/Xcode dengan Signing Team lalu lakukan prosedur sama pada iPhone. Periksa rotasi dan PNG. Render/upload berjalan saat aplikasi aktif; pekerjaan dipulihkan saat dibuka kembali.
+
+## Boomerang dan filter Android (fixture sintetis)
+
+Build/install **debug** terlebih dahulu dengan `adb install -r` supaya `run-as` tersedia. Jangan uninstall. Fixture berikut tidak mengandung rekaman pengguna; FFmpeg hanya alat tes di laptop, tidak menjadi dependensi APK.
+
+```powershell
+$ffmpeg = '.tooling/ffmpeg/ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe'
+$adb = 'C:/dev/android-sdk/platform-tools/adb.exe'
+& $ffmpeg -y -f lavfi -i 'testsrc2=size=720x1280:rate=30:duration=3' -f lavfi -i 'sine=frequency=440:duration=3' -c:v libx264 -preset ultrafast -crf 16 -pix_fmt yuv420p -c:a aac -shortest .tooling/effects-source.mp4
+& $ffmpeg -y -f lavfi -i 'sine=frequency=660:duration=1' .tooling/effects-music.mp3
+& $adb push .tooling/effects-source.mp4 /data/local/tmp/effects-source.mp4
+& $adb push .tooling/effects-music.mp3 /data/local/tmp/effects-music.mp3
+& $adb shell run-as id.booth360.videobooth cp /data/local/tmp/effects-source.mp4 files/effects-source.mp4
+& $adb shell run-as id.booth360.videobooth cp /data/local/tmp/effects-music.mp3 files/effects-music.mp3
+.\scripts\flutter.ps1 test integration_test/effects_device_test.dart -d ID_PERANGKAT --no-uninstall --dart-define-from-file=config/google.json
+powershell -ExecutionPolicy Bypass -File scripts/verify_effects.ps1
+```
+
+Hasil terisolasi di `files/effects-test` pada HP dan `test-artifacts/effects` pada laptop. Verifier memeriksa urutan frame reverse terhadap render maju, mono + PNG berwarna/orientasi, serta musik/audio kamera pada bagian reverse. Integration test memeriksa durasi/resolusi 720p/4K dan cancel/recovery. 4K di tes efek menggunakan sumber sintetis 720p yang diperbesar; uji kamera 4K asli ada di `resolution_device_test.dart`.
+
+Setelah tes, pasang kembali APK normal `lib/main.dart` dengan `adb install -r`. Jika membangun release setelah integration test, jalankan tanpa `--no-pub` untuk menyegarkan daftar plugin.

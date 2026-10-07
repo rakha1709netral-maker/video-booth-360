@@ -21,6 +21,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.RgbAdjustment
+import androidx.media3.effect.HslAdjustment
+import androidx.media3.effect.Contrast
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultMuxer
 import androidx.media3.transformer.EditedMediaItem
@@ -39,6 +42,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.min
 import kotlin.math.roundToLong
 
@@ -51,6 +55,10 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
     private var pending: MethodChannel.Result? = null
     private var jobId: String? = null
     private var overlayBitmap: Bitmap? = null
+    private var cancelled = AtomicBoolean(false)
+    private var temporary = emptyList<File>()
+    private var progressBase = 0.0
+    private var progressScale = 1.0
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) { sink = events }
     override fun onCancel(arguments: Any?) { sink = null }
@@ -66,37 +74,76 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
                 if (pending != null) { result.error("BUSY", "Satu render masih berjalan.", null); return }
                 pending = result
                 jobId = call.argument<String>("jobId")!!
+                cancelled = AtomicBoolean(false)
                 val currentId = jobId
+                val token = cancelled
+                val recipe = call.argument<Map<String, Any?>>("recipe")!!
+                val boomerang = recipe["boomerang"] == true
+                val output = call.argument<String>("outputPath")!!
+                val forward = File("$output.forward.mp4")
+                val reverse = File("$output.reverse.mp4")
+                temporary = if (boomerang) listOf(forward, reverse) else emptyList()
                 worker.execute {
                     try {
-                        val composition = compose(call)
-                        val recipe = call.argument<Map<String, Any?>>("recipe")!!
+                        val composition = compose(call.argument<String>("sourcePath")!!,
+                            if (boomerang) recipe + ("musicPath" to null) else recipe)
                         @Suppress("UNCHECKED_CAST")
                         val parts = recipe["segments"] as List<Map<String, Number>>
                         val outputDurationUs = parts.sumOf { it["sourceMs"]!!.toDouble() * 1000 / it["speed"]!!.toDouble() }.roundToLong()
                         main.post {
-                            if (jobId != currentId || pending == null) return@post
+                            if (token.get() || jobId != currentId || pending == null) return@post
                             try {
-                                transformer = Transformer.Builder(context)
-                                    .setMuxerFactory(boundedMuxer(outputDurationUs))
-                                    .setVideoMimeType(MimeTypes.VIDEO_H264)
-                                    .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                                    .addListener(object : Transformer.Listener {
-                                        override fun onCompleted(composition: Composition, exportResult: ExportResult) { finish(null) }
-                                        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                                            finish(exportException.message ?: "Render gagal.")
-                                        }
-                                    }).build()
-                                transformer!!.start(composition, call.argument<String>("outputPath")!!)
-                                main.post(progressTick)
+                                export(composition, if (boomerang) forward.absolutePath else output,
+                                    outputDurationUs, 0.0, if (boomerang) .35 else 1.0) {
+                                    if (!boomerang) finish(null)
+                                    else worker.execute {
+                                        try {
+                                            ReverseEncoder.encode(forward.absolutePath, reverse.absolutePath,
+                                                (recipe["width"] as Number).toInt(), (recipe["height"] as Number).toInt(),
+                                                (recipe["fps"] as Number).toInt(), outputDurationUs, token) { value ->
+                                                main.post { if (!token.get()) sink?.success(mapOf("jobId" to currentId, "progress" to .35 + .5 * value)) }
+                                            }
+                                            check(!token.get()) { "Render dibatalkan." }
+                                            val combined = compose(forward.absolutePath, recipe, reverse.absolutePath)
+                                            main.post {
+                                                if (!token.get()) try {
+                                                    export(combined, output, outputDurationUs * 2, .85, .15) { finish(null) }
+                                                } catch (e: Exception) { finish(e.message ?: "Penggabungan boomerang gagal.") }
+                                            }
+                                        } catch (e: Exception) { main.post { if (!token.get()) finish(e.message ?: "Reverse gagal.") } }
+                                    }
+                                }
                             } catch (e: Exception) { finish(e.message ?: "Render gagal.") }
                         }
-                    } catch (e: Exception) { main.post { if (jobId == currentId) finish(e.message ?: "Media tidak valid.") } }
+                    } catch (e: Exception) { main.post { if (!token.get()) finish(e.message ?: "Media tidak valid.") } }
                 }
             }
-            "cancel" -> { transformer?.cancel(); finish("Render dibatalkan."); result.success(null) }
+            "cancel" -> { cancelled.set(true); transformer?.cancel(); finish("Render dibatalkan."); result.success(null) }
             else -> result.notImplemented()
         }
+    }
+
+    private fun export(composition: Composition, output: String, durationUs: Long,
+                       base: Double, scale: Double, completed: () -> Unit) {
+        main.removeCallbacks(progressTick)
+        progressBase = base; progressScale = scale
+        val token = cancelled
+        File(output).delete()
+        transformer = Transformer.Builder(context).setMuxerFactory(boundedMuxer(durationUs))
+            .setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    if (token.get()) return
+                    main.removeCallbacks(progressTick); transformer = null
+                    overlayBitmap?.recycle(); overlayBitmap = null
+                    if (!token.get()) completed()
+                }
+                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                    if (!token.get()) finish(exportException.message ?: "Render gagal.")
+                }
+            }).build()
+        transformer!!.start(composition, output)
+        main.post(progressTick)
     }
 
     private val progressTick = object : Runnable {
@@ -104,27 +151,30 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
             val active = transformer ?: return
             val holder = ProgressHolder()
             if (active.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-                sink?.success(mapOf("jobId" to jobId, "progress" to holder.progress / 100.0))
+                sink?.success(mapOf("jobId" to jobId, "progress" to progressBase + progressScale * holder.progress / 100.0))
             }
             main.postDelayed(this, 250)
         }
     }
 
     private fun finish(error: String?) {
+        cancelled.set(true)
         main.removeCallbacks(progressTick)
         val result = pending
         pending = null
         transformer = null
         jobId = null
-        overlayBitmap?.recycle()
-        overlayBitmap = null
+        val cleanup = temporary
+        temporary = emptyList()
+        worker.execute {
+            overlayBitmap?.recycle(); overlayBitmap = null
+            cleanup.forEach { it.delete() }
+        }
         if (error == null) result?.success(null) else result?.error("RENDER_FAILED", error, null)
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun compose(call: MethodCall): Composition {
-        val recipe = call.argument<Map<String, Any?>>("recipe")!!
-        val source = call.argument<String>("sourcePath")!!
+    private fun compose(source: String, recipe: Map<String, Any?>, reverse: String? = null): Composition {
         val segments = recipe["segments"] as List<Map<String, Number>>
         require(segments.isNotEmpty() && segments.size <= 8) { "Jumlah segmen tidak valid." }
         val keepAudio = recipe["keepCameraAudio"] == true
@@ -133,7 +183,7 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
         val height = (recipe["height"] as Number).toInt()
         var sourceAt = (recipe["trimStartMs"] as Number).toLong()
         var durationUs = 0L
-        val video = segments.map { segment ->
+        var video = segments.map { segment ->
             val duration = segment["sourceMs"]!!.toLong()
             val speed = segment["speed"]!!.toFloat()
             require(duration in 250..30000 && speed.isFinite() && speed in .25f..4f) { "Segmen tidak valid." }
@@ -145,6 +195,13 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
                     override fun getSpeed(timeUs: Long): Float = speed
                     override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
                 }).build()
+        }
+        if (reverse != null) {
+            val forwardMs = (durationUs / 1000.0).roundToLong()
+            video = listOf(
+                EditedMediaItem.Builder(clipped(source, 0, forwardMs)).setRemoveAudio(!keepAudio).build(),
+                EditedMediaItem.Builder(clipped(reverse, 0, forwardMs)).setRemoveAudio(true).build())
+            durationUs *= 2
         }
         val sequences = mutableListOf(if (keepAudio) EditedMediaItemSequence.withAudioAndVideoFrom(video) else EditedMediaItemSequence.withVideoFrom(video))
         val music = recipe["musicPath"] as String?
@@ -168,8 +225,19 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
             sequences += EditedMediaItemSequence.withAudioFrom(audioItems)
         }
         val effects = mutableListOf<Effect>(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP))
+        if (reverse == null) {
+            val strength = ((recipe["filterStrength"] as? Number)?.toFloat() ?: .7f).coerceIn(0f, 1f)
+            when (recipe["filter"] as? String ?: "original") {
+                "warm" -> effects += RgbAdjustment.Builder().setRedScale(1 + .15f * strength).setBlueScale(1 - .15f * strength).build()
+                "cool" -> effects += RgbAdjustment.Builder().setRedScale(1 - .12f * strength).setBlueScale(1 + .15f * strength).build()
+                "vivid" -> { effects += HslAdjustment.Builder().adjustSaturation(25 * strength).build(); effects += Contrast(.12f * strength) }
+                "mono" -> effects += HslAdjustment.Builder().adjustSaturation(-100 * strength).build()
+                "original" -> Unit
+                else -> error("Filter tidak dikenal.")
+            }
+        }
         val frame = recipe["framePath"] as String?
-        if (frame != null) {
+        if (frame != null && reverse == null) {
             val decoded = BitmapFactory.decodeFile(frame) ?: error("PNG frame tidak dapat dibaca.")
             val bitmap = Bitmap.createScaledBitmap(decoded, width, height, true)
             if (decoded !== bitmap) decoded.recycle()
@@ -233,9 +301,10 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
     }
 
     fun dispose() {
+        cancelled.set(true)
         transformer?.cancel()
         finish("Aplikasi menutup renderer.")
-        worker.shutdownNow()
+        worker.shutdown()
         sink = null
     }
 }

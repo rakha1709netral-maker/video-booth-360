@@ -311,14 +311,16 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.description,
     this.action,
+    this.verticalPadding = 54,
   });
   final IconData icon;
   final String title;
   final String description;
   final Widget? action;
+  final double verticalPadding;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 54),
+    padding: EdgeInsets.symmetric(horizontal: 30, vertical: verticalPadding),
     child: Column(
       children: [
         Container(

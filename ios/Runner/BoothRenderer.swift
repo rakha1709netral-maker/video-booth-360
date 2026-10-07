@@ -96,6 +96,9 @@ final class BoothRenderer: NSObject, FlutterPlugin, FlutterStreamHandler {
       let recipe = args["recipe"] as? [String: Any],
       let segments = recipe["segments"] as? [[String: Any]], !segments.isEmpty, segments.count <= 8
     else { throw problem("Parameter render tidak valid.") }
+    if recipe["boomerang"] as? Bool == true || (recipe["filter"] as? String ?? "original") != "original" {
+      throw problem("Boomerang dan filter versi ini baru tersedia di Android.")
+    }
 
     let asset = AVURLAsset(url: URL(fileURLWithPath: sourcePath))
     guard let sourceVideo = try await asset.loadTracks(withMediaType: .video).first else { throw problem("Track video tidak ditemukan.") }

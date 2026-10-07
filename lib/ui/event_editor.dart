@@ -380,6 +380,51 @@ class _EventEditorState extends State<EventEditor> {
                 ),
                 child: const Text('Hapus frame'),
               ),
+            const SectionTitle('Efek video'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Boomerang · maju lalu mundur'),
+              subtitle: const Text(
+                'Putar mundur sekali setelah pola selesai. Durasi hasil menjadi dua kali; musik tetap maju.',
+              ),
+              value: assets.boomerang,
+              onChanged: (value) => setState(
+                () => assets = assets.withChanges({'boomerang': value}),
+              ),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: assets.filter,
+              decoration: const InputDecoration(labelText: 'Filter video'),
+              items: RenderRecipe.filters.entries
+                  .map(
+                    (entry) => DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(
+                () => assets = assets.withChanges({'filter': value}),
+              ),
+            ),
+            if (assets.filter != 'original') ...[
+              const SizedBox(height: 12),
+              Text('Kekuatan filter ${(assets.filterStrength * 100).round()}%'),
+              Slider(
+                value: assets.filterStrength,
+                divisions: 20,
+                onChanged: (value) => setState(
+                  () => assets = assets.withChanges({'filterStrength': value}),
+                ),
+              ),
+            ],
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Efek terlihat pada hasil render. Frame PNG mempertahankan warna aslinya. Boomerang membutuhkan waktu render tambahan; suara kamera hanya ada pada bagian maju.',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ),
             const SectionTitle('Kamera & countdown'),
             DropdownButtonFormField<int>(
               key: ValueKey('resolution-${assets.width}'),

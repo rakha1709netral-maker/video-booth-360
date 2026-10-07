@@ -3,6 +3,41 @@ import 'package:videobooth/domain/models.dart';
 
 void main() {
   test(
+    'boomerang doubles edited duration and preserves source and effects',
+    () {
+      final original = RenderRecipe.preset(0);
+      final changed = original.withChanges({
+        'boomerang': true,
+        'filter': 'warm',
+        'filterStrength': .4,
+      });
+      final restored = RenderRecipe.fromJson(changed.toJson());
+      expect(restored.sourceMs, original.sourceMs);
+      expect(restored.outputUs, original.outputUs * 2);
+      expect(restored.filter, 'warm');
+      expect(restored.filterStrength, .4);
+      expect(restored.validate(), isNull);
+      final legacy = original.toJson()
+        ..remove('boomerang')
+        ..remove('filter')
+        ..remove('filterStrength');
+      expect(RenderRecipe.fromJson(legacy).boomerang, isFalse);
+      expect(RenderRecipe.fromJson(legacy).filter, 'original');
+      expect(changed.withChanges({'filter': 'invalid'}).validate(), isNotNull);
+      expect(
+        changed.withChanges({'filterStrength': double.nan}).validate(),
+        isNotNull,
+      );
+      expect(
+        RenderRecipe(
+          segments: const [SpeedSegment(sourceMs: 30000, speed: .25)],
+          boomerang: true,
+        ).validate(),
+        isNotNull,
+      );
+    },
+  );
+  test(
     'three requested speed patterns calculate source and rendered duration',
     () {
       final expected = [(7000, 8000), (6000, 9000), (10000, 14000)];
