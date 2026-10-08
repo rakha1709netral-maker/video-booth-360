@@ -27,6 +27,9 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
   bool foreground = true;
   bool _disposed = false;
   final Map<String, double> progress = {};
+  final Set<String> _activeJobIds = {};
+  final Set<String> _deletingJobIds = {};
+  final Set<String> _deletingEventIds = {};
   bool get rendering => _renderBusy;
 
   Future<void> start() async {
@@ -84,7 +87,7 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
     final oldest = store.jobs.reversed.toList();
     if (!_renderBusy && !capturing) {
       for (final job in oldest) {
-        if (job.state == JobState.recorded) {
+        if (job.state == JobState.recorded && !_isDeleting(job)) {
           unawaited(_render(job));
           break;
         }
@@ -92,10 +95,12 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (!_uploadBusy && auth.email != null) {
       for (final job in oldest) {
-        if (job.state == JobState.ready ||
-            (job.state == JobState.uploadFailed &&
-                job.nextRetryAt > 0 &&
-                job.nextRetryAt <= DateTime.now().millisecondsSinceEpoch)) {
+        if (!_isDeleting(job) &&
+            (job.state == JobState.ready ||
+                (job.state == JobState.uploadFailed &&
+                    job.nextRetryAt > 0 &&
+                    job.nextRetryAt <=
+                        DateTime.now().millisecondsSinceEpoch))) {
           unawaited(_upload(job));
           break;
         }
@@ -104,6 +109,7 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _render(CaptureJob job) async {
+    _activeJobIds.add(job.id);
     _renderBusy = true;
     _wake();
     try {
@@ -125,6 +131,7 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
         'error': _message(e),
       });
     } finally {
+      _activeJobIds.remove(job.id);
       _renderBusy = false;
       progress.remove(job.id);
       _wake();
@@ -134,6 +141,7 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _upload(CaptureJob job) async {
+    _activeJobIds.add(job.id);
     _uploadBusy = true;
     _wake();
     try {
@@ -166,6 +174,7 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
             : 0,
       });
     } finally {
+      _activeJobIds.remove(job.id);
       _uploadBusy = false;
       progress.remove(job.id);
       _wake();
@@ -192,6 +201,55 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
       'nextRetryAt': 0,
     });
   }
+
+  Future<bool> deleteJob(String id) async {
+    if (_activeJobIds.contains(id) || _deletingJobIds.contains(id)) {
+      return false;
+    }
+    final job = store.jobs.where((item) => item.id == id).firstOrNull;
+    if (job == null ||
+        job.state == JobState.rendering ||
+        job.state == JobState.uploading) {
+      return false;
+    }
+    _deletingJobIds.add(id);
+    notifyListeners();
+    try {
+      await store.deleteJob(id);
+      return true;
+    } finally {
+      _deletingJobIds.remove(id);
+      notifyListeners();
+      kick();
+    }
+  }
+
+  Future<bool> deleteEvent(String id) async {
+    if (capturing || _deletingEventIds.contains(id)) return false;
+    final eventJobs = store.jobs.where((job) => job.eventId == id);
+    if (eventJobs.any(
+      (job) =>
+          _activeJobIds.contains(job.id) ||
+          job.state == JobState.rendering ||
+          job.state == JobState.uploading,
+    )) {
+      return false;
+    }
+    _deletingEventIds.add(id);
+    notifyListeners();
+    try {
+      await store.deleteEvent(id);
+      return true;
+    } finally {
+      _deletingEventIds.remove(id);
+      notifyListeners();
+      kick();
+    }
+  }
+
+  bool _isDeleting(CaptureJob job) =>
+      _deletingJobIds.contains(job.id) ||
+      _deletingEventIds.contains(job.eventId);
 
   String _message(Object error) =>
       error.toString().replaceFirst(RegExp(r'^(Bad state: |Exception: )'), '');

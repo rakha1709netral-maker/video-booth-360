@@ -150,6 +150,136 @@ class BoothStore extends ChangeNotifier {
     await reload();
   }
 
+  Future<void> deleteJob(String id) async {
+    CaptureJob? removed;
+    await db.transaction((txn) async {
+      final rows = await txn.query('jobs', where: 'id = ?', whereArgs: [id]);
+      if (rows.isEmpty) return;
+      removed = CaptureJob(jsonDecode(rows.single['data'] as String) as Json);
+      if ([JobState.rendering, JobState.uploading].contains(removed!.state)) {
+        throw StateError('Video sedang diproses dan belum bisa dihapus.');
+      }
+      await txn.delete('jobs', where: 'id = ?', whereArgs: [id]);
+      if (removed!.driveFileId == null) {
+        await txn.update(
+          'slots',
+          {'claimed_by': null},
+          where: 'claimed_by = ?',
+          whereArgs: [id],
+        );
+      }
+    });
+    final deleted = removed;
+    if (deleted == null) return;
+    try {
+      await _deleteUnreferencedFiles({
+        deleted.sourcePath,
+        if (deleted.outputPath != null) deleted.outputPath!,
+        'captures/$id/result.mp4',
+        'captures/$id/render.partial.mp4',
+        'captures/$id/render.partial.mp4.forward.mp4',
+        'captures/$id/render.partial.mp4.reverse.mp4',
+      });
+      await _deleteEmptyCaptureDirectory(id);
+    } finally {
+      await reload();
+    }
+  }
+
+  Future<void> deleteEvent(String id) async {
+    BoothEvent? removedEvent;
+    List<CaptureJob>? removedJobs;
+    await db.transaction((txn) async {
+      final eventRows = await txn.query(
+        'events',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (eventRows.isEmpty) return;
+      removedEvent = BoothEvent.fromJson(
+        jsonDecode(eventRows.single['data'] as String) as Json,
+      );
+      final jobRows = await txn.query(
+        'jobs',
+        where: 'event_id = ?',
+        whereArgs: [id],
+      );
+      final eventJobs = jobRows
+          .map((row) => CaptureJob(jsonDecode(row['data'] as String) as Json))
+          .toList();
+      removedJobs = eventJobs;
+      if (eventJobs.any(
+        (job) =>
+            job.state == JobState.rendering || job.state == JobState.uploading,
+      )) {
+        throw StateError('Event memiliki video yang sedang diproses.');
+      }
+      await txn.delete('jobs', where: 'event_id = ?', whereArgs: [id]);
+      await txn.delete('slots', where: 'event_id = ?', whereArgs: [id]);
+      await txn.delete('events', where: 'id = ?', whereArgs: [id]);
+    });
+    final deletedEvent = removedEvent;
+    final deletedJobs = removedJobs;
+    if (deletedEvent == null || deletedJobs == null) return;
+    final files = <String>{
+      if (deletedEvent.recipe.musicPath != null) deletedEvent.recipe.musicPath!,
+      if (deletedEvent.recipe.framePath != null) deletedEvent.recipe.framePath!,
+      for (final job in deletedJobs) ...[
+        job.sourcePath,
+        if (job.outputPath != null) job.outputPath!,
+        'captures/${job.id}/result.mp4',
+        'captures/${job.id}/render.partial.mp4',
+        'captures/${job.id}/render.partial.mp4.forward.mp4',
+        'captures/${job.id}/render.partial.mp4.reverse.mp4',
+      ],
+    };
+    try {
+      await _deleteUnreferencedFiles(files);
+      for (final job in deletedJobs) {
+        await _deleteEmptyCaptureDirectory(job.id);
+      }
+    } finally {
+      await reload();
+    }
+  }
+
+  Future<void> _deleteUnreferencedFiles(Set<String> candidates) async {
+    final rows = await db.query('jobs', columns: ['data']);
+    final referenced = <String>{};
+    for (final row in rows) {
+      final data = jsonDecode(row['data'] as String) as Json;
+      referenced.add(data['sourcePath'] as String);
+      final output = data['outputPath'] as String?;
+      if (output != null) referenced.add(output);
+      final recipe = RenderRecipe.fromJson(
+        Map<String, dynamic>.from(data['recipe'] as Map),
+      );
+      if (recipe.musicPath != null) referenced.add(recipe.musicPath!);
+      if (recipe.framePath != null) referenced.add(recipe.framePath!);
+    }
+    final eventRows = await db.query('events', columns: ['data']);
+    for (final row in eventRows) {
+      final event = BoothEvent.fromJson(
+        jsonDecode(row['data'] as String) as Json,
+      );
+      final music = event.recipe.musicPath;
+      final frame = event.recipe.framePath;
+      if (music != null) referenced.add(music);
+      if (frame != null) referenced.add(frame);
+    }
+    for (final relative in candidates.difference(referenced)) {
+      final media = file(relative);
+      if (await media.exists()) await media.delete();
+    }
+  }
+
+  Future<void> _deleteEmptyCaptureDirectory(String id) async {
+    final directory = Directory(file('captures/$id/source.mp4').parent.path);
+    if (await directory.exists() && await directory.list().isEmpty) {
+      await directory.delete();
+    }
+  }
+
   Future<void> addSlot(SessionSlot slot) async {
     await db.insert(
       'slots',

@@ -25,7 +25,14 @@ class _EventPageState extends State<EventPage> {
     return ListenableBuilder(
       listenable: Listenable.merge([app.store, app.queue, app.auth]),
       builder: (context, _) {
-        final event = app.store.event(widget.eventId);
+        final event = app.store.events
+            .where((item) => item.id == widget.eventId)
+            .firstOrNull;
+        if (event == null) {
+          return const Scaffold(
+            body: Center(child: Text('Event sudah dihapus.')),
+          );
+        }
         final jobs = app.store.jobs
             .where((j) => j.eventId == event.id)
             .toList();
@@ -41,6 +48,11 @@ class _EventPageState extends State<EventPage> {
                     builder: (_) => EventEditor(event: event),
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Hapus event dan video lokal',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _deleteEvent(app, event, jobs.length),
               ),
             ],
           ),
@@ -268,6 +280,51 @@ class _EventPageState extends State<EventPage> {
       if (mounted) showError(context, e);
     } finally {
       if (mounted) setState(() => preparing = false);
+    }
+  }
+
+  Future<void> _deleteEvent(
+    AppServices app,
+    BoothEvent event,
+    int videoCount,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus event ini?'),
+        content: Text(
+          'Event “${event.name}”, $videoCount sesi, rekaman asli, hasil render, dan aset musik/frame lokal akan dihapus dari HP.'
+          '\n\nFolder, video, dan QR yang sudah tersimpan di Google Drive tidak ikut terhapus.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus event'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final deleted = await app.queue.deleteEvent(event.id);
+      if (!mounted) return;
+      if (deleted) {
+        Navigator.of(context).pop();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Selesaikan rekam, render, atau upload event ini sebelum menghapusnya.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 

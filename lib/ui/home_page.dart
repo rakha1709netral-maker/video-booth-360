@@ -310,10 +310,30 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+      const SectionTitle('Penyimpanan video di HP'),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Rekaman asli dan hasil MP4 disimpan di folder privat aplikasi, bukan Galeri. Gunakan Bagikan / simpan MP4 untuk menyalin hasil ke lokasi lain.',
+                style: TextStyle(height: 1.5, color: Colors.white70),
+              ),
+              const SizedBox(height: 12),
+              SelectableText(
+                '${app.store.root.path}/captures/',
+                style: const TextStyle(color: lime, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
       const SizedBox(height: 24),
       const Center(
         child: Text(
-          'Arfaka Video Booth 360 · 0.2.3',
+          'Arfaka Video Booth 360 · 0.2.5',
           style: TextStyle(color: Colors.white38),
         ),
       ),
@@ -382,6 +402,15 @@ class JobTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Hapus video dari HP',
+                  onPressed:
+                      job.state == JobState.rendering ||
+                          job.state == JobState.uploading
+                      ? null
+                      : () => _delete(context),
+                  icon: const Icon(Icons.delete_outline),
+                ),
                 const Icon(Icons.chevron_right, color: Colors.white38),
               ],
             ),
@@ -395,4 +424,45 @@ class JobTile extends StatelessWidget {
       ),
     ),
   );
+
+  Future<void> _delete(BuildContext context) async {
+    final app = ServicesScope.of(context);
+    final hasDriveCopy = job.driveFileId != null || job.driveUrl != null;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus video dari HP?'),
+        content: Text(
+          'Rekaman asli, hasil render, dan sesi ini akan dihapus dari penyimpanan aplikasi.'
+          '${hasDriveCopy ? '\n\nVideo yang sudah diunggah dan QR di Google Drive tetap tersedia.' : ''}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus dari HP'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final deleted = await app.queue.deleteJob(job.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            deleted
+                ? 'Video lokal dihapus.'
+                : 'Video sedang diproses. Coba hapus lagi setelah selesai.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+  }
 }
