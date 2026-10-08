@@ -1,6 +1,6 @@
 # Progres Video Booth 360
 
-Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: APK Android 0.2.5 dibangun; terpasang dan berhasil dibuka di Redmi Note 12 Pro 4G. Note 10S terputus dari ADB saat pemasangan.
+Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: APK Android 0.2.5 terpasang dan berhasil dibuka di Redmi Note 12 Pro 4G serta Redmi Note 10S.
 
 ## Kompatibilitas dua HP / 0.2.4
 
@@ -21,7 +21,7 @@ Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: APK Android 0.2.5 dibangun; t
 - Hapus dari aplikasi hanya membersihkan salinan di HP. Video, folder publik, dan QR yang sudah ada di Drive tidak dihapus; penjelasan ini ditampilkan saat konfirmasi.
 - Lokasi lokal: `${applicationSupportDirectory}/booth360/captures/`. Android memakai `filesDir`; pada Redmi polanya `/data/user/0/id.booth360.videobooth/files/booth360/captures/`. Folder ini privat dan tidak tampil di Galeri. Layar Pengaturan menampilkan path aktual; tombol **Bagikan / simpan MP4** menyalin hasil ke lokasi yang dipilih.
 - `flutter analyze` bersih (`delete-analyze-final.log`). APK arm64 0.2.5 build 8 berhasil dibuat (`delete-release.log`), 24.410.320 byte, SHA-256 `44C96B3876BF91A675B96F39696799CFFB0AC047A539DCF075D0D27E83839D56`. SHA-1 OAuth tetap `F5:55:E3:00:D2:3E:AA:14:CD:F9:1A:76:87:F5:9B:84:FE:D4:56:77`. Arsip: `.tooling/releases/v0.2.5/Arfaka-Video-Booth-360-v0.2.5.apk`.
-- APK dipasang tanpa uninstall di Redmi Note 12 Pro 4G; paket `versionName=0.2.5`, `versionCode=8`, `MainActivity` di foreground. Note 10S tidak terdeteksi saat giliran instalasi, jadi pemasangan 0.2.5 ke HP itu masih menunggu sambungan kembali. Data event operator tidak dihapus.
+- APK dipasang dengan `adb install -r` tanpa uninstall atau menghapus data di kedua HP. Redmi Note 12 Pro dan Redmi Note 10S (`M2101K7BNY`) melaporkan `versionName=0.2.5`, `versionCode=8`, dan `MainActivity` tampil di foreground. Data event operator tidak dihapus.
 
 ## Pengaturan event 0.2.3
 
