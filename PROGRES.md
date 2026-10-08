@@ -1,6 +1,27 @@
 # Progres Video Booth 360
 
-Diperbarui: 7 Oktober 2026 (Asia/Jakarta). Status: kamera/render Android dan upload Google Drive akun nyata teruji.
+Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: perbaikan boomerang 0.2.1 lolos uji video dan playback; APK release sudah terpasang di Redmi tanpa menghapus data.
+
+## Perbaikan freeze dan performa 0.2.1
+
+- APK release arm64 berhasil dibangun (23,2 MB, `reverse-release.log`). Instalasi `adb install -r` menghasilkan `Success`; perangkat mengonfirmasi `versionName=0.2.1`, `versionCode=4`. Peluncuran `Status: ok`, lalu menampilkan pemilih akun Google. Analisis Flutter bersih (`reverse-analyze.log`).
+- Salinan hasil sesi bermasalah yang sudah diperbaiki tersedia di HP: `Download/Arfaka-Test-234638-fixed.mp4`. File sesi lama tetap dipertahankan; buat sesi/render baru untuk memakai perbaikan.
+- Laporan pengguna terbukti pada MP4 asli sesi `234638-F9CD`, event Test: video 1080p/28 detik freeze mulai sekitar 18,3 detik hingga akhir (`freeze-scan.log`). Pengguna baru melihatnya di aplikasi, tetapi pemeriksaan file membuktikan masalah sudah tertanam dalam hasil render.
+- Jalur lama mengambil bitmap per timestamp mundur lalu encode ulang. Diganti tahap maju all-intra, remux frame terkompresi menjadi satu track maju + reverse, dan export akhir dengan GOP normal. Reverse memakai salinan frame terkompresi, tanpa MediaMetadataRetriever decode dan upload bitmap ke GPU per frame. Metadata rotasi ikut disalin; keyframe/timestamp diperiksa sebelum menulis.
+- Penggabungan sebagai **satu track** juga memperbaiki temuan klip tanpa musik terpotong 67ms saat Media3 berpindah antara dua item VFR/CFR. Kegagalan antara tercatat di `reverse-fix-device.log` / `reverse-fix-device2.log`; bukan hasil final.
+- **Tes render final lulus** (`reverse-fix-device3.log`): 720p forward/filter; boomerang dengan MP3, mono/PNG, audio kamera; output 4K pendek; rekaman asli bermasalah 1080p; cancel/recovery.
+- **420 pasangan frame** dibandingkan sepanjang bagian reverse. File lama gagal: P95 selisih RGB 26,53/255. Hasil baru lulus: P95 2,00/255, mean 1,97/255 (`reverse-frames-old.log`, `reverse-frames-fixed.log`). Pemindaian freeze 0,5 detik pada hasil baru tidak menemukan kejadian (`reverse-freeze-fixed.log`). Tes baru sengaja diuji terhadap file lama sebagai kontrol negatif.
+- **Playback halaman ReviewPage asli lulus**, bukan hanya metadata/file: posisi 14,3 → 17,9 → 21,6 → 25,0 → 28,019 detik, gambar berubah pada setiap sampel sampai akhir (`reverse-playback-final.log`). Tes awal playback sempat salah mengharapkan posisi terus maju setelah video selesai; batas akhir tes diperbaiki tanpa perubahan pemutar aplikasi.
+- Verifier PNG/mono/audio tetap PASS (`reverse-effects-verification.log`). Musik terdengar di reverse; audio kamera hanya maju. Tes lokal **21 lulus** (`reverse-unit.log`).
+
+| Contoh pada Redmi | 0.2.0 | 0.2.1 |
+|---|---:|---:|
+| 720p boomerang, hasil 5 detik, MP3 | 20–26 dtk | 5,19 dtk |
+| 720p mono boomerang, hasil 5 detik | 20,1 dtk | 3,60 dtk |
+| 4K pendek, hasil 1 detik, sumber sintetis 720p | 9,3 dtk | 3,22 dtk |
+| Sesi asli 1080p, hasil 28 detik, semua aset | Tidak diukur secara terpisah | 34,30 dtk |
+
+Input/video asli hanya dibaca dan disalin ke direktori tes terisolasi. Tidak ada upload pengujian, perubahan hasil Drive, atau penggantian file sesi operator. Salinan lokal berada di `test-artifacts/freeze` (diabaikan Git). Pengujian belum mencakup antrean event berjam-jam/4K panjang atau HP selain Redmi.
 
 ## Pengerjaan terbaru: 0.2.0 Arfaka / boomerang / filter
 

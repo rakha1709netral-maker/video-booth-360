@@ -18,7 +18,7 @@ SDK ada di `C:\dev\flutter` dan `C:\dev\android-sdk`. Dari folder proyek:
 
 Jika PowerShell menolak script, gunakan `powershell -ExecutionPolicy Bypass -File .\scripts\flutter.ps1 devices`. Hasil APK: `build\app\outputs\flutter-apk\app-debug.apk`.
 
-APK versi 0.2.0 yang dipasang pada Redmi tanggal 7 Oktober: `build/app/outputs/flutter-apk/app-release.apk` (arm64, 23,2 MB, OAuth aktif, debug signing). Untuk membangunnya kembali:
+APK versi 0.2.1 yang dipasang pada Redmi tanggal 8 Oktober: `build/app/outputs/flutter-apk/app-release.apk` (arm64, 23,2 MB, OAuth aktif, debug signing). Untuk membangunnya kembali:
 
 ```powershell
 .\scripts\flutter.ps1 build apk --release --target-platform android-arm64 --dart-define-from-file=config/google.json
@@ -37,13 +37,17 @@ Build tanpa OAuth tetap bisa digunakan offline. Untuk Google ikuti [panduan OAut
 
 Siapkan slot QR selagi online; tambah dari halaman event bila habis. Tanpa slot saat offline, video tetap tersimpan dan QR menyusul ketika online. Klip terputus bisa diekspor sebagai rekaman asli. Jangan uninstall/hapus data sebelum mengambil video lokal yang dibutuhkan.
 
-### Efek dan identitas Arfaka (0.2.0, Android)
+### Efek dan identitas Arfaka (0.2.x, Android)
 
 Di **Pengaturan event → Efek video**, aktifkan **Boomerang** untuk memutar hasil pola maju, kemudian seluruh hasil tersebut mundur sekali. Contoh hasil pola 8 detik menjadi 16 detik; durasi rekam tetap 7 detik. Urutan segmen pada bagian mundur mengikuti pembalikan hasil akhir, termasuk pola yang tidak simetris. MP3 tetap maju, diulang bila perlu, dengan fade pada awal/akhir keseluruhan video. Suara kamera hanya pada bagian maju.
 
 Filter **Original, Warm, Cool, Vivid, Hitam putih** memiliki pengatur intensitas. Filter diterapkan sebelum PNG sehingga warna frame/logo tetap asli. Efek terlihat pada hasil render, belum di preview kamera. Pengaturan tersimpan per event dan disalin ke setiap sesi; event lama tetap Original tanpa boomerang.
 
-Boomerang memakai render maju, encoder reverse satu frame per langkah, lalu penggabungan akhir. Proses dan kebutuhan ruang lebih besar, terutama 4K. Batas hasil 180 detik sudah termasuk reverse. Aplikasi menampilkan progres gabungan dan membersihkan file sementara setelah selesai/dibatalkan. Android tetap harus aktif selama proses.
+Mulai 0.2.1, boomerang merender tahap maju sebagai frame mandiri (all-intra), menyusun frame maju + mundur dalam satu track MP4 tanpa decode/encode per frame, lalu mengekspor video akhir dengan kompresi normal dan musik. Ini menggantikan jalur reverse 0.2.0 yang terbukti freeze pada klip lebih panjang. Durasi reverse memakai cadence 30 fps dengan pengulangan frame bila sumber slow memiliki lebih sedikit frame unik. Metadata rotasi dipertahankan. Encoder yang tidak mendukung frame mandiri akan ditolak dengan pesan, bukan menghasilkan video rusak.
+
+Pada Redmi, contoh 720p hasil 5 detik turun dari 20–26 detik menjadi sekitar 5,2 detik render. Sesi nyata 1080p hasil 28 detik dengan MP3/PNG/filter/audio kamera memerlukan sekitar 34,3 detik. Waktu bergantung durasi, resolusi, efek dan kondisi HP; belum dijamin real-time. Kebutuhan ruang sementara lebih besar karena all-intra. Batas hasil 180 detik sudah termasuk reverse. Android tetap harus aktif selama proses.
+
+Untuk memperbaiki hasil lama, buka sesi → **Buat versi dengan titik awal berbeda** → biarkan titik awal semula → **Render versi baru**. Rekaman asli dipakai kembali; hasil lama tetap menjadi riwayat. Fitur ini membutuhkan sedikit durasi cadangan pada rekaman asli.
 
 Logo di beranda dan ikon APK bersumber dari gambar pemilik, lihat [aset merek](assets/brand/README.md). Implementasi efek iOS ditunda bersama build iOS; renderer Swift menolak opsi ini secara eksplisit.
 

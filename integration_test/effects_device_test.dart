@@ -113,10 +113,53 @@ void main() {
           'EFFECT_RENDER $id ${output.width}x${output.height} duration=${output.durationMs} elapsedMs=${watch.elapsedMilliseconds}',
         );
       }
+      const regressionJob = String.fromEnvironment('REGRESSION_JOB');
+      if (regressionJob.isNotEmpty) {
+        // Read the reported session, copy inputs into this isolated test store.
+        // Never rewrite its result, upload it, or change operator database rows.
+        final operatorStore = await BoothStore.open();
+        late RenderRecipe recipe;
+        try {
+          final reported = operatorStore.job(regressionJob);
+          recipe = reported.recipe;
+          await store.importFile(
+            operatorStore.file(reported.sourcePath).path,
+            'real-source.mp4',
+          );
+          for (final path in [
+            recipe.musicPath,
+            recipe.framePath,
+          ].whereType<String>()) {
+            await store.file(path).parent.create(recursive: true);
+            await store.importFile(operatorStore.file(path).path, path);
+          }
+        } finally {
+          await operatorStore.close();
+        }
+        for (final boom in [false, true]) {
+          final effective = recipe.withChanges({'boomerang': boom});
+          final watch = Stopwatch()..start();
+          final output = await media.render(
+            store,
+            CaptureJob({
+              'id': boom ? 'real-boom' : 'real-forward',
+              'sourcePath': 'real-source.mp4',
+              'recipe': effective.toJson(),
+            }),
+          );
+          expect(
+            (output.durationMs - effective.outputMs).abs(),
+            lessThanOrEqualTo(34),
+          );
+          debugPrint(
+            'REGRESSION_RENDER boom=$boom duration=${output.durationMs} elapsedMs=${watch.elapsedMilliseconds}',
+          );
+        }
+      }
       final reversing = Completer<void>();
       final subscription = media.progress.listen((event) {
         if (event['jobId'] == 'cancel' &&
-            (event['progress'] as num) > .4 &&
+            (event['progress'] as num) > .46 &&
             !reversing.isCompleted) {
           reversing.complete();
         }

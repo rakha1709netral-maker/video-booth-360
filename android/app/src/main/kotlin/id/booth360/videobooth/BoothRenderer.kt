@@ -25,7 +25,10 @@ import androidx.media3.effect.RgbAdjustment
 import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.Contrast
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.Codec
 import androidx.media3.transformer.DefaultMuxer
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.VideoEncoderSettings
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -94,20 +97,20 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
                             if (token.get() || jobId != currentId || pending == null) return@post
                             try {
                                 export(composition, if (boomerang) forward.absolutePath else output,
-                                    outputDurationUs, 0.0, if (boomerang) .35 else 1.0) {
+                                    outputDurationUs, 0.0, if (boomerang) .45 else 1.0,
+                                    if (boomerang) (recipe["width"] as Number).toInt() else null) {
                                     if (!boomerang) finish(null)
                                     else worker.execute {
                                         try {
                                             ReverseEncoder.encode(forward.absolutePath, reverse.absolutePath,
-                                                (recipe["width"] as Number).toInt(), (recipe["height"] as Number).toInt(),
-                                                (recipe["fps"] as Number).toInt(), outputDurationUs, token) { value ->
-                                                main.post { if (!token.get()) sink?.success(mapOf("jobId" to currentId, "progress" to .35 + .5 * value)) }
+                                                outputDurationUs, (recipe["fps"] as Number).toInt(), token) { value ->
+                                                main.post { if (!token.get()) sink?.success(mapOf("jobId" to currentId, "progress" to .45 + .1 * value)) }
                                             }
                                             check(!token.get()) { "Render dibatalkan." }
                                             val combined = compose(forward.absolutePath, recipe, reverse.absolutePath)
                                             main.post {
                                                 if (!token.get()) try {
-                                                    export(combined, output, outputDurationUs * 2, .85, .15) { finish(null) }
+                                                    export(combined, output, outputDurationUs * 2, .55, .45) { finish(null) }
                                                 } catch (e: Exception) { finish(e.message ?: "Penggabungan boomerang gagal.") }
                                             }
                                         } catch (e: Exception) { main.post { if (!token.get()) finish(e.message ?: "Reverse gagal.") } }
@@ -124,13 +127,27 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
     }
 
     private fun export(composition: Composition, output: String, durationUs: Long,
-                       base: Double, scale: Double, completed: () -> Unit) {
+                       base: Double, scale: Double, intraWidth: Int? = null, completed: () -> Unit) {
         main.removeCallbacks(progressTick)
         progressBase = base; progressScale = scale
         val token = cancelled
         File(output).delete()
-        transformer = Transformer.Builder(context).setMuxerFactory(boundedMuxer(durationUs))
+        val builder = Transformer.Builder(context).setMuxerFactory(boundedMuxer(durationUs))
             .setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
+        if (intraWidth != null) {
+            val bitrate = when (intraWidth) { 720 -> 16_000_000; 2160 -> 64_000_000; else -> 32_000_000 }
+            builder.setEncoderFactory(DefaultEncoderFactory.Builder(context)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder()
+                    .setiFrameIntervalSeconds(0f).setBitrate(bitrate).build()).build())
+        } else if (base > 0) {
+            // Re-encode the combined file to normal GOPs, avoiding a large all-I
+            // delivery file and keeping the bounded final duration authoritative.
+            val factory = DefaultEncoderFactory.Builder(context).build()
+            builder.setEncoderFactory(object : Codec.EncoderFactory by factory {
+                override fun videoNeedsEncoding(): Boolean = true
+            })
+        }
+        transformer = builder
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     if (token.get()) return
@@ -198,12 +215,14 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
         }
         if (reverse != null) {
             val forwardMs = (durationUs / 1000.0).roundToLong()
-            video = listOf(
-                EditedMediaItem.Builder(clipped(source, 0, forwardMs)).setRemoveAudio(!keepAudio).build(),
-                EditedMediaItem.Builder(clipped(reverse, 0, forwardMs)).setRemoveAudio(true).build())
+            video = listOf(EditedMediaItem.Builder(clipped(reverse, 0, forwardMs * 2)).setRemoveAudio(true).build())
             durationUs *= 2
         }
-        val sequences = mutableListOf(if (keepAudio) EditedMediaItemSequence.withAudioAndVideoFrom(video) else EditedMediaItemSequence.withVideoFrom(video))
+        val sequences = mutableListOf(if (keepAudio && reverse == null) EditedMediaItemSequence.withAudioAndVideoFrom(video) else EditedMediaItemSequence.withVideoFrom(video))
+        if (keepAudio && reverse != null) {
+            sequences += EditedMediaItemSequence.withAudioFrom(listOf(
+                EditedMediaItem.Builder(clipped(source, 0, (durationUs / 2000.0).roundToLong())).setRemoveVideo(true).build()))
+        }
         val music = recipe["musicPath"] as String?
         if (music != null) {
             val musicDuration = (probe(music)["durationMs"] as Long)

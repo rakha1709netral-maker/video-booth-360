@@ -50,3 +50,14 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_effects.ps1
 Hasil terisolasi di `files/effects-test` pada HP dan `test-artifacts/effects` pada laptop. Verifier memeriksa urutan frame reverse terhadap render maju, mono + PNG berwarna/orientasi, serta musik/audio kamera pada bagian reverse. Integration test memeriksa durasi/resolusi 720p/4K dan cancel/recovery. 4K di tes efek menggunakan sumber sintetis 720p yang diperbesar; uji kamera 4K asli ada di `resolution_device_test.dart`.
 
 Setelah tes, pasang kembali APK normal `lib/main.dart` dengan `adb install -r`. Jika membangun release setelah integration test, jalankan tanpa `--no-pub` untuk menyegarkan daftar plugin.
+
+### Regresi reverse panjang (0.2.1)
+
+Untuk laporan freeze dengan sesi yang sudah ada, `effects_device_test.dart` menerima `--dart-define=REGRESSION_JOB=ID_SESI`. Input sesi dibaca dari store operator dan disalin ke store tes; tidak ada upload/penggantian hasil operator. Output `real-forward` dan `real-boom` kemudian diperiksa lokal:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/verify_reverse_frames.ps1 -Forward PATH_FORWARD.mp4 -Boomerang PATH_BOOMERANG.mp4
+.\scripts\flutter.ps1 test integration_test/reverse_playback_test.dart -d ID_PERANGKAT --no-uninstall --dart-define-from-file=config/google.json
+```
+
+Verifier membandingkan setiap frame reverse setelah normalisasi 30 fps; toleransi ±2 frame mencakup pembulatan VFR. Uji juga file lama yang dilaporkan rusak dan pastikan verifier menolaknya. Playback regression memakai hasil sesi 28 detik yang sudah ada di store tes, menguji halaman review asli dari sebelum transisi hingga akhir dengan screenshot/pixel delta. Screenshot hanya tersimpan lokal; jangan unggah media operator sebagai fixture publik.
