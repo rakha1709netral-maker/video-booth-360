@@ -7,6 +7,7 @@ import android.media.MediaExtractor
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -29,6 +30,8 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.Codec
 import androidx.media3.transformer.FrameworkMuxer
 import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EncoderSelector
+import androidx.media3.transformer.EncoderUtil
 import androidx.media3.transformer.VideoEncoderSettings
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -39,6 +42,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.muxer.Muxer
 import androidx.media3.muxer.BufferInfo
+import com.google.common.collect.ImmutableList
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -66,6 +70,7 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
     private var outputWidthAlignment = 1
     private var outputHeightAlignment = 1
     private var portraitOutput = true
+    private var requestedWidth = 0
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) { sink = events }
     override fun onCancel(arguments: Any?) { sink = null }
@@ -86,6 +91,7 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
                 val token = cancelled
                 val recipe = call.argument<Map<String, Any?>>("recipe")!!
                 portraitOutput = (recipe["width"] as Number).toInt() < (recipe["height"] as Number).toInt()
+                requestedWidth = (recipe["width"] as Number).toInt()
                 outputWidthAlignment = 1; outputHeightAlignment = 1
                 val boomerang = recipe["boomerang"] == true
                 val output = call.argument<String>("outputPath")!!
@@ -105,7 +111,7 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
                                 export(composition, if (boomerang) forward.absolutePath else output,
                                     outputDurationUs, 0.0, if (boomerang) .45 else 1.0,
                                     if (boomerang) (recipe["width"] as Number).toInt() else null) {
-                                    if (!boomerang) finish(null)
+                                    if (!boomerang) verifyExport(output, token)
                                     else worker.execute {
                                         try {
                                             ReverseEncoder.encode(forward.absolutePath, reverse.absolutePath,
@@ -116,7 +122,7 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
                                             val combined = compose(forward.absolutePath, recipe, reverse.absolutePath)
                                             main.post {
                                                 if (!token.get()) try {
-                                                    export(combined, output, outputDurationUs * 2, .55, .45) { finish(null) }
+                                                    export(combined, output, outputDurationUs * 2, .55, .45) { verifyExport(output, token) }
                                                 } catch (e: Exception) { finish(e.message ?: "Penggabungan boomerang gagal.") }
                                             }
                                         } catch (e: Exception) { main.post { if (!token.get()) finish(e.message ?: "Reverse gagal.") } }
@@ -148,7 +154,19 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
         } else if (base > 0) {
             // Re-encode the combined file to normal GOPs, avoiding a large all-I
             // delivery file and keeping the bounded final duration authoritative.
-            val factory = DefaultEncoderFactory.Builder(context).build()
+            val encoderBuilder = DefaultEncoderFactory.Builder(context)
+            // The Redmi Note 10S hardware AVC encoder intermittently emits
+            // zero-filled samples near the end of long 1080p exports.
+            if (requestedWidth == 1080 && Build.MODEL.equals("M2101K7BNY", ignoreCase = true)) {
+                encoderBuilder.setVideoEncoderSelector(EncoderSelector { mimeType ->
+                    val software = EncoderUtil.getSupportedEncoders(mimeType)
+                        .filter { it.isSoftwareOnly }
+                    ImmutableList.copyOf(software.ifEmpty {
+                        EncoderUtil.getSupportedEncoders(mimeType)
+                    })
+                })
+            }
+            val factory = encoderBuilder.build()
             builder.setEncoderFactory(object : Codec.EncoderFactory by factory {
                 override fun videoNeedsEncoding(): Boolean = true
             })
@@ -210,6 +228,45 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
             "widthAlignment" to outputWidthAlignment,
             "heightAlignment" to outputHeightAlignment))
         else result?.error("RENDER_FAILED", error, null)
+    }
+
+    // MediaMetadataRetriever can report the expected duration even when an AVC
+    // encoder has written blank samples. Check each final video sample before
+    // the Dart queue can mark a job ready or enqueue it for upload.
+    private fun verifyExport(path: String, token: AtomicBoolean) {
+        worker.execute {
+            val error = try {
+                val extractor = MediaExtractor()
+                try {
+                    extractor.setDataSource(path)
+                    val videoTrack = (0 until extractor.trackCount).firstOrNull { index ->
+                        extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+                    } ?: error("Video hasil render tidak memiliki track gambar.")
+                    extractor.selectTrack(videoTrack)
+                    val sample = ByteBuffer.allocateDirect(16 * 1024 * 1024)
+                    var frames = 0
+                    while (extractor.sampleTrackIndex >= 0) {
+                        if (token.get()) error("Render dibatalkan.")
+                        sample.clear()
+                        val size = extractor.readSampleData(sample, 0)
+                        if (size < 0) break
+                        if (size > 16) {
+                            // Ignore the NAL length/start code and header.
+                            var hasPayload = false
+                            for (index in 8 until size) {
+                                if (sample.get(index).toInt() != 0) { hasPayload = true; break }
+                            }
+                            check(hasPayload) { "Encoder menghasilkan frame video kosong pada ${extractor.sampleTime / 1000} ms." }
+                        }
+                        frames++
+                        extractor.advance()
+                    }
+                    check(frames > 0) { "Video hasil render tidak memiliki frame." }
+                    null
+                } finally { extractor.release() }
+            } catch (e: Exception) { e.message ?: "Pemeriksaan video hasil render gagal." }
+            main.post { if (!token.get()) finish(error) }
+        }
     }
 
     @Suppress("UNCHECKED_CAST")

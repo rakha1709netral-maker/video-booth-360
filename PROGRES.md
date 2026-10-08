@@ -1,6 +1,18 @@
 # Progres Video Booth 360
 
-Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: pengaturan event 0.2.3 diperjelas dan lolos uji UI layar 360 × 800; APK release selesai dibangun. Versi 0.2.2 tetap tersimpan sebagai tag/arsip.
+Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: APK Android 0.2.4 selesai dibangun, diuji, dan terpasang di Redmi Note 12 Pro 4G serta Redmi Note 10S.
+
+## Kompatibilitas dua HP / 0.2.4
+
+- Redmi Note 12 Pro 4G (`2209116AG`, `3f6b208b0013`) dan Redmi Note 10S (`M2101K7BNY`, `BQKJKJVWNNTOINPZ`) terhubung dan diuji. APK 0.2.3 sebelumnya dapat dipasang dan diluncurkan di keduanya.
+- Uji rekaman pendek 0.2.3 lulus di kedua HP. Akan tetapi, render ulang sesi asli Note 10S dengan kamera depan, 1080p, MP3, dan boomerang 37 detik menghasilkan MP4 yang metadata durasinya benar tetapi sebagian frame akhir rusak (`redmi10s-v023-frames.log`). Salinan file sama persis dengan keluaran di HP menurut SHA-256; ini bukan kesalahan transfer. Hasil tersebut **tidak dianggap lulus**.
+- Paket video rusak mulai muncul pada sekitar detik 34,5 dan beberapa berisi payload nol. Tahap akhir boomerang 1080p pada model Note 10S ini kini memilih encoder AVC perangkat lunak. Resolusi 720p dan perangkat lain tetap memakai pilihan encoder sebelumnya. Setelah export, setiap sampel video hasil diperiksa agar payload kosong menyebabkan render gagal sebelum sesi dapat ditandai siap/diunggah.
+- Regresi sesi asli di store tes lokal terisolasi **lulus** (`redmi10s-verified-render.log`): forward 1088×1920 / 18.539 ms / 7,10 detik; boomerang 1080×1920 / 37.035 ms / 62,06 detik; 720p forward 720×1280 / 18.539 ms / 6,79 detik. Encoder perangkat lunak lebih lambat untuk boomerang panjang, tetapi hasil sekitar 18,8 MB dibanding keluaran rusak sebelumnya sekitar 35,7 MB.
+- Verifikasi FFmpeg membaca seluruh video dan membandingkan **555 pasangan frame reverse**: mean selisih RGB 3,36/255; P95 3,99/255; tidak ada run frame identik (`redmi10s-verified-frames.log`). Track audio dan video terdeteksi. Pemeriksaan di aplikasi hanya mendeteksi payload kosong, sehingga verifier seluruh frame tetap dipakai untuk penerimaan rilis.
+- Dengan kode 0.2.4, uji nyata di Redmi Note 12 Pro lulus: countdown, kamera 30 fps, render 8 detik, status `ready` (`redmi12-v024-capture.log`). Uji kamera depan Note 10S dengan boomerang juga lulus: sumber 7.941 ms/30 fps, hasil 16.000 ms, status `ready` (`redmi10s-v024-capture.log`). Semua 22 tes lokal lulus (`v024-unit.log`); analisis Flutter bersih (`v024-analyze.log`).
+- Release APK arm64 0.2.4 (`versionCode=7`) terpasang dengan `adb install -r` di kedua HP; `MainActivity` tampil di foreground tanpa crash. Android OAuth SHA-1 tetap `F5:55:E3:00:D2:3E:AA:14:CD:F9:1A:76:87:F5:9B:84:FE:D4:56:77`.
+- APK rilis 24.279.192 byte, SHA-256 `18D179D3A1DA07E2EC7B59DA2FB92C3AD50E038AB6D0089DA3A5AA8198EC5197`; arsip: `.tooling/releases/v0.2.4/Arfaka-Video-Booth-360-v0.2.4.apk` (`v024-release.log`). Penandatanganan masih Android Debug, sesuai konfigurasi OAuth pengujian; belum signing distribusi Play Store.
+- Semua uji memakai salinan media lokal terpisah, tanpa upload Drive atau perubahan file sesi operator. Uji panjang 1080p membuktikan alur lokal di Note 10S; uji Drive tidak diulang.
 
 ## Pengaturan event 0.2.3
 

@@ -51,14 +51,11 @@ void main() {
             'recipe': recipe.toJson(),
           }),
         );
+        // Hardware AVC on this phone aligns portrait width to 1088, while
+        // its software encoder outputs the requested 1080 pixels exactly.
         expect(
           output.width,
-          recipe.width == 1080
-              ? const int.fromEnvironment(
-                  'EXPECTED_1080_WIDTH',
-                  defaultValue: 1080,
-                )
-              : recipe.width,
+          recipe.width == 1080 ? anyOf(1080, 1088) : recipe.width,
         );
         expect(output.height, recipe.height);
         expect(
