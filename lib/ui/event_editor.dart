@@ -30,6 +30,10 @@ class _SegmentDraft {
 
 class _EventEditorState extends State<EventEditor> {
   final form = GlobalKey<FormState>();
+  final patternSection = GlobalKey();
+  final musicSection = GlobalKey();
+  final appearanceSection = GlobalKey();
+  final cameraSection = GlobalKey();
   late final TextEditingController name;
   late final TextEditingController musicStart;
   late List<_SegmentDraft> segments;
@@ -73,6 +77,17 @@ class _EventEditorState extends State<EventEditor> {
     'musicStartMs': _milliseconds(musicStart.text),
   });
 
+  void _jumpTo(GlobalKey section) {
+    final target = section.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+      alignment: .08,
+    );
+  }
+
   @override
   void dispose() {
     name.dispose();
@@ -96,6 +111,13 @@ class _EventEditorState extends State<EventEditor> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
           children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Text(
+                'Siapkan pola, musik, tampilan, lalu kamera. Durasi video hasil dihitung otomatis.',
+                style: TextStyle(color: Colors.white70, height: 1.4),
+              ),
+            ),
             TextFormField(
               controller: name,
               decoration: const InputDecoration(
@@ -108,9 +130,37 @@ class _EventEditorState extends State<EventEditor> {
                   ? 'Isi nama event.'
                   : null,
             ),
-            const SectionTitle(
-              'Pola kecepatan',
-              subtitle: 'Atur berapa detik rekaman yang dipakai per bagian.',
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.speed_rounded, size: 18),
+                  label: const Text('1 Pola'),
+                  onPressed: () => _jumpTo(patternSection),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.music_note_rounded, size: 18),
+                  label: const Text('2 Musik'),
+                  onPressed: () => _jumpTo(musicSection),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: const Text('3 Tampilan'),
+                  onPressed: () => _jumpTo(appearanceSection),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.videocam_outlined, size: 18),
+                  label: const Text('4 Kamera'),
+                  onPressed: () => _jumpTo(cameraSection),
+                ),
+              ],
+            ),
+            SectionTitle(
+              '1 · Pola kecepatan',
+              subtitle: 'Pilih contoh, lalu atur durasi setiap bagian.',
+              key: patternSection,
             ),
             Wrap(
               spacing: 8,
@@ -174,7 +224,7 @@ class _EventEditorState extends State<EventEditor> {
                               decimal: true,
                             ),
                             decoration: const InputDecoration(
-                              labelText: 'Rekaman',
+                              labelText: 'Rekam',
                               suffixText: 'dtk',
                             ),
                             onChanged: (_) => setState(() {}),
@@ -244,10 +294,10 @@ class _EventEditorState extends State<EventEditor> {
                 icon: const Icon(Icons.add),
                 label: const Text('Tambah bagian'),
               ),
-            DurationSummary(recipe),
-            const SectionTitle(
-              'Musik latar',
-              subtitle: 'Lagu mengikuti durasi video hasil.',
+            SectionTitle(
+              '2 · Musik latar',
+              subtitle: 'Lagu dipasang sepanjang video hasil.',
+              key: musicSection,
             ),
             OutlinedButton.icon(
               onPressed: importing ? null : () => _pickMusic(app),
@@ -343,10 +393,10 @@ class _EventEditorState extends State<EventEditor> {
                 ],
               ),
             ],
-            const SectionTitle(
-              'Frame PNG',
-              subtitle:
-                  'Gunakan bagian tengah transparan agar video tetap terlihat.',
+            SectionTitle(
+              '3 · Tampilan video',
+              subtitle: 'Pilih frame PNG dan efek untuk video hasil.',
+              key: appearanceSection,
             ),
             if (assets.framePath != null)
               Center(
@@ -425,7 +475,7 @@ class _EventEditorState extends State<EventEditor> {
                 style: TextStyle(color: Colors.white54, fontSize: 12),
               ),
             ),
-            const SectionTitle('Kamera & countdown'),
+            SectionTitle('4 · Kamera & countdown', key: cameraSection),
             DropdownButtonFormField<int>(
               key: ValueKey('resolution-${assets.width}'),
               initialValue: assets.width,
@@ -525,13 +575,47 @@ class _EventEditorState extends State<EventEditor> {
                 () => assets = assets.withChanges({'keepCameraAudio': v}),
               ),
             ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: saving || importing ? null : () => _save(app),
-              icon: const Icon(Icons.check),
-              label: Text(saving ? 'Menyimpan…' : 'Simpan event'),
-            ),
           ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+          decoration: const BoxDecoration(
+            color: panelColor,
+            border: Border(top: BorderSide(color: Colors.white12)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'REKAM  ${secondsLabel(recipe.sourceMs)}',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      'HASIL  ${secondsLabel(recipe.outputMs)}',
+                      style: const TextStyle(
+                        color: lime,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: saving || importing ? null : () => _save(app),
+                icon: const Icon(Icons.check),
+                label: Text(saving ? 'Menyimpan…' : 'Simpan event'),
+              ),
+            ],
+          ),
         ),
       ),
     );

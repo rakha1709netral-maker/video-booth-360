@@ -1,6 +1,13 @@
 # Progres Video Booth 360
 
-Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: APK normal 0.2.2 sudah terpasang pada Redmi Note 10S; uji kamera depan, render laporan, pemeriksaan seluruh frame, dan pemeriksaan kode lulus.
+Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: pengaturan event 0.2.3 diperjelas dan lolos uji UI layar 360 × 800; APK release selesai dibangun. Versi 0.2.2 tetap tersimpan sebagai tag/arsip.
+
+## Pengaturan event 0.2.3
+
+- Form panjang sekarang punya pintasan 1 Pola, 2 Musik, 3 Tampilan, 4 Kamera. Ringkasan durasi rekaman dan video hasil beserta tombol Simpan selalu terlihat di bawah.
+- Label bagian disederhanakan dan diuji pada layar 360 × 800. Screenshot acuan `test/goldens/event_editor.png` diperbarui setelah diperiksa visual. Tes pembuatan event dan perubahan durasi lulus; `flutter analyze` tanpa temuan.
+- Musik sebagai panduan saat rekaman dan boomerang per bagian sedang dibahas sebagai langkah berikutnya; belum menjadi perilaku aplikasi 0.2.3.
+- APK arm64 0.2.3 build 6 selesai dalam 355,9 detik (24.279.192 byte; `event-ui-release.log`). Seluruh 22 tes lulus tanpa mode pembaruan golden (`event-ui-test.log`). Redmi tidak terhubung pada sesi ini, sehingga APK belum dipasang di perangkat.
 
 ## Kompatibilitas Redmi Note 10S / 0.2.2
 

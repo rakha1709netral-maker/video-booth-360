@@ -18,7 +18,7 @@ SDK ada di `C:\dev\flutter` dan `C:\dev\android-sdk`. Dari folder proyek:
 
 Jika PowerShell menolak script, gunakan `powershell -ExecutionPolicy Bypass -File .\scripts\flutter.ps1 devices`. Hasil APK: `build\app\outputs\flutter-apk\app-debug.apk`.
 
-APK versi 0.2.2 yang dipasang pada Redmi Note 10S tanggal 8 Oktober: `build/app/outputs/flutter-apk/app-release.apk` (arm64, 23,2 MB, OAuth aktif, debug signing). Untuk membangunnya kembali:
+APK terbaru versi 0.2.3: `build/app/outputs/flutter-apk/app-release.apk` (arm64, 23,2 MB, OAuth aktif, debug signing). Redmi Note 10S terakhir dipasang versi 0.2.2; versi 0.2.3 menunggu HP disambungkan. Untuk membangunnya kembali:
 
 ```powershell
 .\scripts\flutter.ps1 build apk --release --target-platform android-arm64 --dart-define-from-file=config/google.json

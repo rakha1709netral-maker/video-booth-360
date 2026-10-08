@@ -82,7 +82,8 @@ void main() {
       await tester.enterText(find.byType(TextFormField).at(1), '4');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('9 dtk'), findsNWidgets(2));
+      expect(find.text('REKAM  9 dtk'), findsOneWidget);
+      expect(find.text('HASIL  9 dtk'), findsOneWidget);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/event_editor.png'),
