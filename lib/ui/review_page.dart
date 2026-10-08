@@ -199,7 +199,7 @@ class _ReviewPageState extends State<ReviewPage> {
                         ),
                       const SizedBox(height: 10),
                       Text(
-                        'Video hasil ${secondsLabel((job.data['actualDurationMs'] as num?) ?? job.recipe.outputMs)} · MP4',
+                        'Video hasil ${secondsLabel((job.data['actualDurationMs'] as num?) ?? job.recipe.outputMs)} · ${job.data['actualWidth'] ?? job.recipe.width} × ${job.data['actualHeight'] ?? job.recipe.height} · MP4',
                         style: const TextStyle(color: Colors.white54),
                       ),
                     ],

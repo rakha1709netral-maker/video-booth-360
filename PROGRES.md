@@ -1,6 +1,18 @@
 # Progres Video Booth 360
 
-Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: perbaikan boomerang 0.2.1 lolos uji video dan playback; APK release sudah terpasang di Redmi tanpa menghapus data.
+Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: APK normal 0.2.2 sudah terpasang pada Redmi Note 10S; uji kamera depan, render laporan, pemeriksaan seluruh frame, dan pemeriksaan kode lulus.
+
+## Kompatibilitas Redmi Note 10S / 0.2.2
+
+- Release arm64 dibangun dalam 339,1 detik (`note10s-release.log`), ukuran 24.278.824 byte / 23,2 MB. `adb install -r` menghasilkan `Success`, tanpa uninstall. Paket perangkat terverifikasi `versionName=0.2.2`, `versionCode=5`; peluncuran `Status: ok`, dilanjutkan pemilih akun Google. Sesi lama yang gagal dapat dicoba ulang dari tombol **Coba lagi**.
+- Perangkat `M2101K7BNY` (rosemary), Android 13. Sesi gagal `e7c9ae3a-2457-4595-8717-9a1269483ca6`: sumber 17.128 ms / 30 fps, event 1080p dengan MP3 dan boomerang 37 detik. Error tersimpan: `Resolusi hasil tidak cocok dengan profil event (1088 x 1920).` Render selesai, tetapi validasi ukuran terlalu ketat.
+- Renderer kini mengembalikan alignment encoder final dalam orientasi tampilan. Validasi menerima ukuran persis atau pembulatan ke atas sesuai alignment tersebut (pangkat dua, maksimum 64); tidak menerima penurunan resolusi atau toleransi piksel sembarang. Kemampuan encoder tidak diketahui tetap mengharuskan ukuran persis. Ukuran aktual disimpan di sesi dan tampil pada halaman review.
+- Pemeriksaan penuh menemukan masalah tambahan pada hasil tes penulis MP4 Media3: metadata menyatakan 959 sample tetapi sebagian sample kosong/tidak terbaca. Percobaan mematikan fallback ukuran maupun memakai fallback bawaan sama-sama pernah menghasilkan kasus ini; pemaksaan ukuran tidak ditetapkan sebagai penyebab tunggal. Penulis MP4 diganti ke `FrameworkMuxer` Android, dengan batas durasi video/audio tetap diberlakukan. Batas validasi durasi container menjadi 50 ms untuk padding paket AAC; durasi track video tetap mengikuti resep.
+- **Regresi final lulus** (`note10s-native-final.log`): maju 1088×1920 / 18.539 ms / 6,80 dtk render; boomerang 1088×1920 / 37.035 ms / 25,61 dtk; 720×1280 / 18.539 ms / 7,73 dtk. Selisih container 35–39 ms berasal dari audio; target video 18,5/37 detik.
+- **555 pasangan frame reverse lulus** (`note10s-native-frames.log`): mean selisih RGB 0,709/255, P95 1,038/255, tidak ada run frame identik pada reverse. Percobaan sebelumnya yang hanya lolos metadata bukan bukti final: `note10s-regression.log`, `note10s-alignment.log`; verifier keduanya mendeteksi ketidaklengkapan frame.
+- Input operator hanya disalin ke store tes lokal; tidak ada upload pengujian atau penggantian sesi asli. `reported_render_test.dart` dapat dipakai ulang dengan ID sesi. Tes kamera depan memilih lensDirection.front melalui UI, memakai countdown dan queue lokal terisolasi.
+- **Kamera depan final lulus** (`note10s-camera-final.log`): sumber 8.141 ms, 30 fps, boomerang 16.000 ms, status `ready`. Preview lama dilepas sebelum controller ditutup saat ganti lensa, memperbaiki race `Disposed CameraController` yang tertangkap tes. Screenshot review diperiksa: ukuran aktual 1088 × 1920 terbaca dan video tampil.
+- Pemeriksaan final: **22 tes lulus**, analisis Flutter tanpa temuan (`note10s-unit-release.log`, `note10s-analyze-release.log`). Backsound pada reverse detik 20–25 terdeteksi mean -17,8 dB / peak -5,8 dB. Uji antrean event panjang dan perangkat lain dengan penulis MP4 baru belum dilakukan.
 
 ## Perbaikan freeze dan performa 0.2.1
 

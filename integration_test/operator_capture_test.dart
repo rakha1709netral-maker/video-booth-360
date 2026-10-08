@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -34,7 +35,9 @@ void main() {
         id: 'test',
         name: 'Uji Redmi',
         createdAt: DateTime.now(),
-        recipe: RenderRecipe.preset(0),
+        recipe: RenderRecipe.preset(0).withChanges({
+          'boomerang': const bool.fromEnvironment('TEST_BOOMERANG'),
+        }),
         captureFps: const int.fromEnvironment('TEST_FPS', defaultValue: 60),
       ),
     );
@@ -54,6 +57,42 @@ void main() {
         }
       }
       expect(tester.takeException(), isNull);
+      if (const bool.fromEnvironment('TEST_FRONT')) {
+        for (var attempt = 0; attempt < 5; attempt++) {
+          final preview = tester.widget<CameraPreview>(
+            find.byType(CameraPreview),
+          );
+          if (preview.controller.description.lensDirection ==
+              CameraLensDirection.front) {
+            break;
+          }
+          await tester.tap(find.byTooltip('Ganti kamera'));
+          for (var wait = 0; wait < 100; wait++) {
+            await tester.pump(const Duration(milliseconds: 100));
+            final previews = find.byType(CameraPreview);
+            if (previews.evaluate().isNotEmpty &&
+                !identical(
+                  tester.widget<CameraPreview>(previews).controller,
+                  preview.controller,
+                ) &&
+                tester
+                    .widget<CameraPreview>(previews)
+                    .controller
+                    .value
+                    .isInitialized) {
+              break;
+            }
+          }
+        }
+        expect(
+          tester
+              .widget<CameraPreview>(find.byType(CameraPreview))
+              .controller
+              .description
+              .lensDirection,
+          CameraLensDirection.front,
+        );
+      }
       await tester.tap(find.text('Mulai countdown'));
       for (var i = 0; i < 450; i++) {
         await tester.pump(const Duration(milliseconds: 200));
@@ -73,6 +112,12 @@ void main() {
       );
       expect(job.state, JobState.ready, reason: job.error);
       expect(await store.file(job.outputPath!).exists(), true);
+      final output = await engine.probe(store.file(job.outputPath!).path);
+      expect(
+        output.width,
+        const int.fromEnvironment('EXPECTED_1080_WIDTH', defaultValue: 1080),
+      );
+      expect(output.height, job.recipe.height);
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('QR video menunggu upload'), findsOneWidget);
       await binding.convertFlutterSurfaceToImage();

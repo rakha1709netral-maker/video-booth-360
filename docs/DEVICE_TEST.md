@@ -61,3 +61,14 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_reverse_frames.ps1 -Forw
 ```
 
 Verifier membandingkan setiap frame reverse setelah normalisasi 30 fps; toleransi ±2 frame mencakup pembulatan VFR. Uji juga file lama yang dilaporkan rusak dan pastikan verifier menolaknya. Playback regression memakai hasil sesi 28 detik yang sudah ada di store tes, menguji halaman review asli dari sebelum transisi hingga akhir dengan screenshot/pixel delta. Screenshot hanya tersimpan lokal; jangan unggah media operator sebagai fixture publik.
+
+### Encoder MediaTek / kamera depan (0.2.2)
+
+Redmi Note 10S dapat menyesuaikan profil 1080p menjadi 1088 × 1920 mengikuti alignment encoder. Aplikasi menerima pembulatan ke atas hanya sesuai alignment encoder final yang dilaporkan Android; resolusi lebih rendah tetap ditolak. Resolusi aktual disimpan pada sesi dan ditampilkan di review.
+
+```powershell
+.\scripts\flutter.ps1 test integration_test/reported_render_test.dart -d ID_PERANGKAT --no-uninstall --dart-define-from-file=config/google.json --dart-define=REGRESSION_JOB=ID_SESI --dart-define=EXPECTED_1080_WIDTH=1088
+.\scripts\flutter.ps1 test integration_test/operator_capture_test.dart -d ID_PERANGKAT --no-uninstall --dart-define-from-file=config/google.json --dart-define=TEST_FRONT=true --dart-define=TEST_BOOMERANG=true --dart-define=TEST_FPS=30 --dart-define=EXPECTED_1080_WIDTH=1088
+```
+
+Tes laporan menyalin input ke `files/reported-render-test`, menguji maju, boomerang dan 720p tanpa upload. Tes kamera memakai event lokal terisolasi dan memilih kamera depan melalui tombol aplikasi. Nilai `EXPECTED_1080_WIDTH` adalah ekspektasi perangkat yang diuji, bukan perubahan preset. Tetap periksa seluruh frame dengan verifier: metadata durasi/resolusi saja pernah lolos saat sebagian sample kosong. Renderer 0.2.2 memakai FrameworkMuxer Android; container dapat memiliki tambahan hingga 50 ms untuk padding AAC, sedangkan track video dibatasi sesuai resep.

@@ -15,6 +15,16 @@ class MediaInfo {
   final double frameRate;
 }
 
+// Accept only upward hardware alignment, never resolution downscaling or an
+// arbitrary tolerance. Missing/unknown capabilities require exact dimensions.
+bool matchesEncoderDimension(int actual, int requested, int alignment) {
+  if (actual == requested) return true;
+  if (alignment < 2 || alignment > 64 || (alignment & (alignment - 1)) != 0) {
+    return false;
+  }
+  return actual == ((requested + alignment - 1) ~/ alignment) * alignment;
+}
+
 class MediaEngine {
   static const channel = MethodChannel('id.booth360/media');
   static const events = EventChannel('id.booth360/media_progress');
@@ -73,20 +83,30 @@ class MediaEngine {
         nativeRecipe[key] = asset.path;
       }
     }
-    await channel.invokeMethod<void>('render', {
+    final encoding = await channel.invokeMapMethod<String, dynamic>('render', {
       'jobId': job.id,
       'sourcePath': source.path,
       'outputPath': temporary.path,
       'recipe': nativeRecipe,
     });
     final result = await probe(temporary.path);
-    if ((result.durationMs - recipe.outputMs).abs() >
-        (1000 / recipe.fps).ceil()) {
+    // Container duration includes AAC padding (up to two 1024-sample packets
+    // at 44.1 kHz). Keep a 50 ms bound rather than rejecting valid MP4 audio.
+    if ((result.durationMs - recipe.outputMs).abs() > 50) {
       throw StateError(
         'Durasi hasil tidak cocok dengan preset (${result.durationMs} ms / ${recipe.outputMs} ms).',
       );
     }
-    if (result.width != recipe.width || result.height != recipe.height) {
+    if (!matchesEncoderDimension(
+          result.width,
+          recipe.width,
+          (encoding?['widthAlignment'] as num?)?.toInt() ?? 1,
+        ) ||
+        !matchesEncoderDimension(
+          result.height,
+          recipe.height,
+          (encoding?['heightAlignment'] as num?)?.toInt() ?? 1,
+        )) {
       throw StateError(
         'Resolusi hasil tidak cocok dengan profil event (${result.width} x ${result.height}).',
       );

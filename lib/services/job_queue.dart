@@ -116,6 +116,8 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
         'state': JobState.ready.name,
         'outputPath': 'captures/${job.id}/result.mp4',
         'actualDurationMs': result.durationMs,
+        'actualWidth': result.width,
+        'actualHeight': result.height,
       });
     } catch (e) {
       await store.updateJob(job.id, {

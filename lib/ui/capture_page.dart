@@ -66,7 +66,15 @@ class _CapturePageState extends State<CapturePage> with WidgetsBindingObserver {
         );
         if (selected < 0) selected = 0;
       }
-      await camera?.dispose();
+      final previous = camera;
+      if (previous != null) {
+        // Remove the old CameraPreview before disposing its controller. A
+        // rebuild during lens switching otherwise calls buildPreview on it.
+        setState(() => camera = null);
+        await WidgetsBinding.instance.endOfFrame;
+        await previous.dispose();
+        if (!mounted || !active) return;
+      }
       final controller = CameraController(
         cameras[selected],
         switch (widget.event.recipe.width) {
@@ -244,10 +252,12 @@ class _CapturePageState extends State<CapturePage> with WidgetsBindingObserver {
           if (!busy && cameras.length > 1)
             IconButton(
               tooltip: 'Ganti kamera',
-              onPressed: () {
-                selected = (selected + 1) % cameras.length;
-                unawaited(_initialize());
-              },
+              onPressed: initializing
+                  ? null
+                  : () {
+                      selected = (selected + 1) % cameras.length;
+                      unawaited(_initialize());
+                    },
               icon: const Icon(Icons.cameraswitch_outlined),
             ),
         ],

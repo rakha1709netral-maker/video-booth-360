@@ -18,7 +18,7 @@ SDK ada di `C:\dev\flutter` dan `C:\dev\android-sdk`. Dari folder proyek:
 
 Jika PowerShell menolak script, gunakan `powershell -ExecutionPolicy Bypass -File .\scripts\flutter.ps1 devices`. Hasil APK: `build\app\outputs\flutter-apk\app-debug.apk`.
 
-APK versi 0.2.1 yang dipasang pada Redmi tanggal 8 Oktober: `build/app/outputs/flutter-apk/app-release.apk` (arm64, 23,2 MB, OAuth aktif, debug signing). Untuk membangunnya kembali:
+APK versi 0.2.2 yang dipasang pada Redmi Note 10S tanggal 8 Oktober: `build/app/outputs/flutter-apk/app-release.apk` (arm64, 23,2 MB, OAuth aktif, debug signing). Untuk membangunnya kembali:
 
 ```powershell
 .\scripts\flutter.ps1 build apk --release --target-platform android-arm64 --dart-define-from-file=config/google.json
@@ -27,6 +27,8 @@ APK versi 0.2.1 yang dipasang pada Redmi tanggal 8 Oktober: `build/app/outputs/f
 Build tanpa OAuth tetap bisa digunakan offline. Untuk Google ikuti [panduan OAuth](docs/GOOGLE_OAUTH.md). Akun Drive asisten berbeda dari kredensial aplikasi mobile.
 
 ## Alur operator
+
+Pada beberapa encoder, ukuran hasil perlu dibulatkan sesuai kemampuan hardware. Contohnya profil 1080p pada Redmi Note 10S menghasilkan 1088 × 1920. Versi 0.2.2 menerima pembulatan yang sesuai aturan encoder dan menampilkan ukuran aktual pada review; hasil yang turun resolusi tetap ditolak. Sesi lama berstatus gagal dapat dirender ulang lewat **Coba lagi**.
 
 1. Buat event; pilih pola, durasi **sumber** per segmen, dan resolusi hasil 720p, 1080p, atau 4K. Hasil = jumlah (durasi sumber / speed).
 2. Impor MP3; atur titik awal, volume, loop dan fade. Pilih PNG transparan rasio 9:16, idealnya sesuai resolusi hasil. 4K memerlukan dukungan kamera dan ruang lebih besar; jika sumber di bawah 4K, hasil diperbesar tanpa detail tambahan.

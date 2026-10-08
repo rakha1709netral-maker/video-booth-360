@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaExtractor
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -26,7 +27,7 @@ import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.Contrast
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.Codec
-import androidx.media3.transformer.DefaultMuxer
+import androidx.media3.transformer.FrameworkMuxer
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.VideoEncoderSettings
 import androidx.media3.transformer.EditedMediaItem
@@ -62,6 +63,9 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
     private var temporary = emptyList<File>()
     private var progressBase = 0.0
     private var progressScale = 1.0
+    private var outputWidthAlignment = 1
+    private var outputHeightAlignment = 1
+    private var portraitOutput = true
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) { sink = events }
     override fun onCancel(arguments: Any?) { sink = null }
@@ -81,6 +85,8 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
                 val currentId = jobId
                 val token = cancelled
                 val recipe = call.argument<Map<String, Any?>>("recipe")!!
+                portraitOutput = (recipe["width"] as Number).toInt() < (recipe["height"] as Number).toInt()
+                outputWidthAlignment = 1; outputHeightAlignment = 1
                 val boomerang = recipe["boomerang"] == true
                 val output = call.argument<String>("outputPath")!!
                 val forward = File("$output.forward.mp4")
@@ -151,6 +157,19 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     if (token.get()) return
+                    // Return the final encoder's actual alignment, in display
+                    // orientation. A passthrough/unknown encoder stays strict.
+                    outputWidthAlignment = 1; outputHeightAlignment = 1
+                    try {
+                        val codec = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                            .firstOrNull { it.name == exportResult.videoEncoderName }
+                        val caps = codec?.getCapabilitiesForType(MimeTypes.VIDEO_H264)?.videoCapabilities
+                        if (caps != null) {
+                            val rotated = portraitOutput && exportResult.width > exportResult.height
+                            outputWidthAlignment = if (rotated) caps.heightAlignment else caps.widthAlignment
+                            outputHeightAlignment = if (rotated) caps.widthAlignment else caps.heightAlignment
+                        }
+                    } catch (_: Exception) { /* Unknown capabilities: exact dimensions only. */ }
                     main.removeCallbacks(progressTick); transformer = null
                     overlayBitmap?.recycle(); overlayBitmap = null
                     if (!token.get()) completed()
@@ -187,7 +206,10 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
             overlayBitmap?.recycle(); overlayBitmap = null
             cleanup.forEach { it.delete() }
         }
-        if (error == null) result?.success(null) else result?.error("RENDER_FAILED", error, null)
+        if (error == null) result?.success(mapOf(
+            "widthAlignment" to outputWidthAlignment,
+            "heightAlignment" to outputHeightAlignment))
+        else result?.error("RENDER_FAILED", error, null)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -275,7 +297,7 @@ class BoothRenderer(private val context: Context) : MethodChannel.MethodCallHand
     // AAC encoders can emit trailing packets past the composition end. Keep the
     // packet spanning the boundary, but omit packets that start after it.
     private fun boundedMuxer(durationUs: Long): Muxer.Factory {
-        val factory = DefaultMuxer.Factory().setVideoDurationUs(durationUs)
+        val factory = FrameworkMuxer.Factory().setVideoDurationUs(durationUs)
         return object : Muxer.Factory by factory {
             override fun create(path: String): Muxer {
                 val muxer = factory.create(path)
