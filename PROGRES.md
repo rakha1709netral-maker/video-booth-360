@@ -1,6 +1,14 @@
 # Progres Video Booth 360
 
-Diperbarui: 8 Oktober 2026 (Asia/Jakarta). Status: APK Android 0.2.5 terpasang dan berhasil dibuka di Redmi Note 12 Pro 4G serta Redmi Note 10S.
+Diperbarui: 9 Oktober 2026 (Asia/Jakarta). Status: APK Android 0.2.6 dengan animasi loading logo transparan sudah dipasang dan diperiksa di Redmi Note 12 Pro 4G; Redmi Note 10S belum tersambung pada sesi ini.
+
+## Loading logo transparan / 0.2.6
+
+- Ditambahkan `assets/brand/arfaka-loading-mark.png`: mark Arfaka berupa huruf A dan garis cyan, hijau, kuning. Latar putih sumber dihilangkan menjadi transparansi tanpa mengubah aset sumber.
+- Saat aplikasi dibuka, splash Android dan layar Flutter memakai latar gelap `#101718` agar tidak terjadi flash putih. Mark terungkap dari kiri ke kanan lalu berhenti dengan scale halus; tidak ada teks atau spinner tambahan.
+- Bootstrap menunggu inisialisasi storage, antrean, dan autentikasi serta durasi tampilan minimum 900 ms. Setelah siap, aplikasi masuk ke halaman utama seperti biasa.
+- APK arm64 release `versionName=0.2.6`, `versionCode=9` berhasil dibangun dan dipasang ulang dengan `adb install -r` di Redmi Note 12 Pro 4G tanpa menghapus data operator. Pemeriksaan screenshot startup menunjukkan mark tampil di tengah layar dan tanpa kotak putih.
+- APK 24.873.056 byte, SHA-256 `4CBE3792C825420050EB6A01F88586D24E3025596C68944240FC4B0781E35648`; arsip: `.tooling/releases/v0.2.6/Arfaka-Video-Booth-360-v0.2.6.apk`.
 
 ## Kompatibilitas dua HP / 0.2.4
 

@@ -15,33 +15,68 @@ import 'ui/widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  try {
-    final store = await BoothStore.open();
-    final auth = GoogleAuth();
-    final media = MediaEngine();
-    final drive = DriveService(auth);
-    final queue = JobQueue(store, media, drive, auth);
-    final services = AppServices(store, auth, media, drive, queue);
-    await auth.initialize();
-    runApp(BoothApp(services: services));
-    unawaited(queue.start());
-  } catch (error) {
-    runApp(
-      MaterialApp(
-        theme: boothTheme(),
-        home: Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Text(
-                  'Penyimpanan aplikasi belum dapat dibuka.\n\n$error',
+  runApp(const BoothBootstrap());
+}
+
+class BoothBootstrap extends StatefulWidget {
+  const BoothBootstrap({super.key});
+
+  @override
+  State<BoothBootstrap> createState() => _BoothBootstrapState();
+}
+
+class _BoothBootstrapState extends State<BoothBootstrap> {
+  AppServices? services;
+  Object? startupError;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    final minimumLoading = Future<void>.delayed(
+      const Duration(milliseconds: 900),
+    );
+    try {
+      final store = await BoothStore.open();
+      final auth = GoogleAuth();
+      final media = MediaEngine();
+      final drive = DriveService(auth);
+      final queue = JobQueue(store, media, drive, auth);
+      final services = AppServices(store, auth, media, drive, queue);
+      await auth.initialize();
+      await minimumLoading;
+      if (!mounted) return;
+      setState(() => this.services = services);
+      unawaited(queue.start());
+    } catch (error) {
+      await minimumLoading;
+      if (mounted) setState(() => startupError = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (services != null) return BoothApp(services: services!);
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: boothTheme(),
+      home: startupError == null
+          ? const BrandLoadingScreen()
+          : Scaffold(
+              body: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Text(
+                      'Penyimpanan aplikasi belum dapat dibuka.\n\n$startupError',
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

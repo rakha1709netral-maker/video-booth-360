@@ -66,6 +66,72 @@ ThemeData boothTheme() {
   );
 }
 
+class BrandLoadingScreen extends StatefulWidget {
+  const BrandLoadingScreen({super.key});
+
+  @override
+  State<BrandLoadingScreen> createState() => _BrandLoadingScreenState();
+}
+
+class _BrandLoadingScreenState extends State<BrandLoadingScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Semantics(
+        label: 'Memuat Arfaka Video Booth 360',
+        image: true,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final reveal = Curves.easeOutCubic.transform(
+              ((_controller.value - .06) / .64).clamp(0.0, 1.0),
+            );
+            final settle = Curves.easeOutBack.transform(
+              ((_controller.value - .44) / .30).clamp(0.0, 1.0),
+            );
+            final fade = Curves.easeIn.transform(
+              (_controller.value / .16).clamp(0.0, 1.0),
+            );
+            return Opacity(
+              opacity: fade,
+              child: Transform.scale(
+                scale: .92 + .08 * settle,
+                child: SizedBox(
+                  width: 238,
+                  child: ClipRect(
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      widthFactor: reveal,
+                      heightFactor: 1,
+                      child: child,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+          child: Image.asset(
+            'assets/brand/arfaka-loading-mark.png',
+            fit: BoxFit.contain,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 void showError(BuildContext context, Object error) {
   final text = error.toString().replaceFirst(
     RegExp(r'^(Bad state: |Exception: )'),
