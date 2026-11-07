@@ -1,5 +1,15 @@
 # Progres Video Booth 360
 
+## HANDOFF iOS / Codemagic — 7 November 2026
+
+- Repository GitHub proyek: `https://github.com/rakha1709netral-maker/video-booth-360`.
+- Commit Android terakhir yang sudah dikirim ke GitHub: `f4bcab2`; tag: `v0.2.6`.
+- Codemagic sudah terhubung ke repository tersebut. Workflow `Default Workflow` sudah disimpan dengan platform **iOS** aktif. Build belum dijalankan.
+- Pendaftaran Apple Developer sedang berlangsung. Agreement Apple sudah dibuka/disetujui dan halaman berikutnya adalah `developer.apple.com/enroll/app` yang meminta melanjutkan enrollment melalui aplikasi Apple Developer di iPhone/iPad/Mac.
+- Langkah pengguna berikutnya: buka aplikasi **Apple Developer** di iPhone, masuk ke tab **Account**, login dengan Apple Account yang sama, lalu lanjutkan enrollment. Jika tidak memakai aplikasi, halaman menyediakan tautan **Continue enrollment on the web**.
+- Setelah membership Apple Developer aktif, tahap berikutnya adalah membuat App Store Connect API key untuk Codemagic, menghubungkan Apple Developer Portal, membuat App ID `id.booth360.videobooth`, lalu menyiapkan OAuth Google tipe iOS. Jangan menjalankan build iOS sebelum signing dan OAuth iOS disiapkan.
+- Jangan menganggap login Google/GDrive yang sudah ada di iPhone menggantikan konfigurasi OAuth iOS aplikasi; aplikasi tetap memerlukan iOS Client ID dan URL scheme Google.
+
 Diperbarui: 9 Oktober 2026 (Asia/Jakarta). Status: APK Android 0.2.6 dengan animasi loading logo transparan sudah dipasang dan diperiksa di Redmi Note 12 Pro 4G; Redmi Note 10S belum tersambung pada sesi ini.
 
 ## Loading logo transparan / 0.2.6
