@@ -40,7 +40,7 @@ jobs:
           rm -rf Payload
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry "Arfaka-Video-Booth-360-ios-unsigned-${GITHUB_SHA::7}.ipa" Payload
+          zip -qry "Arfaka-Video-Booth-360-ios-unsigned-${GITHUB_SHA}.ipa" Payload
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
