@@ -8,7 +8,8 @@
 - Backend baru ada di `server/`: Node.js HTTP service, Dockerfile, Docker Compose, upload resumable berbasis `Content-Range`, streaming MP4 dengan HTTP Range, halaman video publik, daftar event, token acak, dan penghapusan otomatis setelah 60 hari.
 - Volume produksi ditetapkan ke `/DATA/MediaStorage/video-booth`. Backend tidak melakukan transcoding; render tetap dilakukan di HP.
 - Uji lokal backend lulus: pembuatan slot, upload dua chunk, respons final ready, halaman event, dan streaming `206 Partial Content`.
-- Prompt deployment untuk agent server tersedia di `server/DEPLOY_PROMPT.md`. Deployment server dan perubahan aplikasi produksi belum dinyatakan selesai sampai health check HTTPS berhasil.
+- Prompt deployment untuk agent server tersedia di `server/DEPLOY_PROMPT.md`. Container `video-booth-api` sudah hidup di host port 8091, health check lokal dan HTTPS publik lulus, pembuatan slot serta upload uji 16 byte juga lulus. DNS lokal server masih timeout pada `127.0.0.53`, tetapi Cloudflare DNS publik dan tunnel lulus menggunakan `curl --resolve`.
+- APK Android server storage diberi versi `0.2.7+10`. Workflow `.github/workflows/android-server.yml` menjalankan `flutter analyze` dan build APK release sebelum artifact diunggah.
 
 ## HANDOFF iOS / Codemagic — 7 November 2026
 

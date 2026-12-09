@@ -318,7 +318,7 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 24),
       const Center(
         child: Text(
-          'Arfaka Video Booth 360 · 0.2.6',
+          'Arfaka Video Booth 360 · 0.2.7',
           style: TextStyle(color: Colors.white38),
         ),
       ),
