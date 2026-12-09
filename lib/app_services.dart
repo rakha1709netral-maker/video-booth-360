@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 
 import 'data/booth_store.dart';
 import 'domain/models.dart';
-import 'services/drive_service.dart';
 import 'services/google_auth.dart';
 import 'services/job_queue.dart';
 import 'services/media_engine.dart';
