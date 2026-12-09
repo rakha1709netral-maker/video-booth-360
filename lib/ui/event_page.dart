@@ -154,7 +154,7 @@ class _EventPageState extends State<EventPage> {
               ),
               const SectionTitle(
                 'Ambil hasil lewat QR',
-                subtitle: 'Folder publik di Google Drive operator.',
+                subtitle: 'Video disimpan di server Video Booth.',
               ),
               Card(
                 child: Padding(
@@ -175,7 +175,7 @@ class _EventPageState extends State<EventPage> {
                             child: Text(
                               event.driveReady
                                   ? '${app.store.availableSlots(event.id)} folder sesi siap'
-                                  : 'Siapkan Drive sebelum event',
+                                  : 'Siapkan server sebelum event',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -185,7 +185,7 @@ class _EventPageState extends State<EventPage> {
                       ),
                       const SizedBox(height: 12),
                       const Text(
-                        'QR sesi membuka folder tempat video akan muncul. QR langsung ke video tersedia setelah unggah selesai.',
+                        'QR sesi membuka halaman video di server. QR video tersedia setelah unggah selesai.',
                         style: TextStyle(color: Colors.white60, height: 1.5),
                       ),
                       const SizedBox(height: 18),
@@ -199,13 +199,13 @@ class _EventPageState extends State<EventPage> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(Icons.add_to_drive),
+                            : const Icon(Icons.cloud_upload_outlined),
                         label: Text(
                           preparing
                               ? 'Menyiapkan folder…'
                               : event.driveReady
                               ? 'Siapkan 5 QR sesi lagi'
-                              : 'Hubungkan & siapkan 5 QR sesi',
+                              : 'Siapkan 5 QR sesi',
                         ),
                       ),
                       if (event.folderUrl != null)
@@ -214,7 +214,7 @@ class _EventPageState extends State<EventPage> {
                             context,
                             url: event.folderUrl!,
                             title: 'Semua hasil event',
-                            subtitle: 'Siapa saja yang memiliki link dapat melihat seluruh video event ini.',
+                            subtitle: 'Siapa saja yang memiliki link dapat melihat video event ini.',
                           ),
                           icon: const Icon(Icons.qr_code),
                           label: const Text('QR folder event'),
@@ -269,11 +269,10 @@ class _EventPageState extends State<EventPage> {
   Future<void> _prepare(AppServices app) async {
     setState(() => preparing = true);
     try {
-      if (app.auth.email == null) await app.auth.connect();
       await app.drive.prepareSlots(app.store, widget.eventId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Folder publik dan QR sesi siap.')),
+          const SnackBar(content: Text('Server dan QR sesi siap.')),
         );
       }
     } catch (e) {
@@ -294,7 +293,7 @@ class _EventPageState extends State<EventPage> {
         title: const Text('Hapus event ini?'),
         content: Text(
           'Event “${event.name}”, $videoCount sesi, rekaman asli, hasil render, dan aset musik/frame lokal akan dihapus dari HP.'
-          '\n\nFolder, video, dan QR yang sudah tersimpan di Google Drive tidak ikut terhapus.',
+          '\n\nVideo yang sudah tersimpan di server tidak ikut terhapus dari server.',
         ),
         actions: [
           TextButton(

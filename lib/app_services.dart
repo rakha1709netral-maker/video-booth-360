@@ -9,13 +9,14 @@ import 'services/drive_service.dart';
 import 'services/google_auth.dart';
 import 'services/job_queue.dart';
 import 'services/media_engine.dart';
+import 'services/video_storage.dart';
 
 class AppServices {
   AppServices(this.store, this.auth, this.media, this.drive, this.queue);
   final BoothStore store;
   final GoogleAuth auth;
   final MediaEngine media;
-  final DriveService drive;
+  final VideoStorage drive;
   final JobQueue queue;
 
   Future<String> importCapture(

@@ -12,12 +12,13 @@ import '../domain/models.dart';
 import 'drive_service.dart';
 import 'google_auth.dart';
 import 'media_engine.dart';
+import 'video_storage.dart';
 
 class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
   JobQueue(this.store, this.engine, this.drive, this.auth);
   final BoothStore store;
   final MediaEngine engine;
-  final DriveService drive;
+  final VideoStorage drive;
   final GoogleAuth auth;
   Timer? _timer;
   StreamSubscription<Json>? _mediaProgress;
@@ -93,7 +94,7 @@ class JobQueue extends ChangeNotifier with WidgetsBindingObserver {
         }
       }
     }
-    if (!_uploadBusy && auth.email != null) {
+    if (!_uploadBusy) {
       for (final job in oldest) {
         if (!_isDeleting(job) &&
             (job.state == JobState.ready ||

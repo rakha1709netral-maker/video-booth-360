@@ -1,5 +1,15 @@
 # Progres Video Booth 360
 
+## Migrasi storage ke server sendiri — 9 Desember 2026
+
+- Dipilih arsitektur server utama tanpa Google login/Google Drive untuk QR client. Google Drive tidak dipakai lagi sebagai jalur playback.
+- Audit server: Docker aktif, Cloudflare Tunnel aktif, Nginx tidak aktif, CasaOS gateway memakai port 80, tunnel memakai port 443. Storage `/DATA/MediaStorage` memiliki sekitar 264 GB kosong. RAM fisik sekitar 1,8 GiB dengan swap 4 GiB.
+- Subdomain yang disiapkan: `booth.rakhayuda.my.id`; port lokal baru: `127.0.0.1:8090`. Route Cloudflare belum diterapkan pada sesi ini.
+- Backend baru ada di `server/`: Node.js HTTP service, Dockerfile, Docker Compose, upload resumable berbasis `Content-Range`, streaming MP4 dengan HTTP Range, halaman video publik, daftar event, token acak, dan penghapusan otomatis setelah 60 hari.
+- Volume produksi ditetapkan ke `/DATA/MediaStorage/video-booth`. Backend tidak melakukan transcoding; render tetap dilakukan di HP.
+- Uji lokal backend lulus: pembuatan slot, upload dua chunk, respons final ready, halaman event, dan streaming `206 Partial Content`.
+- Prompt deployment untuk agent server tersedia di `server/DEPLOY_PROMPT.md`. Deployment server dan perubahan aplikasi produksi belum dinyatakan selesai sampai health check HTTPS berhasil.
+
 ## HANDOFF iOS / Codemagic — 7 November 2026
 
 - Repository GitHub proyek: `https://github.com/rakha1709netral-maker/video-booth-360`.

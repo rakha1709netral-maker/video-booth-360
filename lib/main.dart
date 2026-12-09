@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 
 import 'app_services.dart';
 import 'data/booth_store.dart';
-import 'services/drive_service.dart';
 import 'services/google_auth.dart';
 import 'services/job_queue.dart';
 import 'services/media_engine.dart';
+import 'services/server_storage_service.dart';
 import 'ui/home_page.dart';
 import 'ui/widgets.dart';
 
@@ -43,9 +43,9 @@ class _BoothBootstrapState extends State<BoothBootstrap> {
       final store = await BoothStore.open();
       final auth = GoogleAuth();
       final media = MediaEngine();
-      final drive = DriveService(auth);
-      final queue = JobQueue(store, media, drive, auth);
-      final services = AppServices(store, auth, media, drive, queue);
+      final storage = ServerStorageService();
+      final queue = JobQueue(store, media, storage, auth);
+      final services = AppServices(store, auth, media, storage, queue);
       await auth.initialize();
       await minimumLoading;
       if (!mounted) return;

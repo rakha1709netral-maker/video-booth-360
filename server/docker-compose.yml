@@ -1,0 +1,15 @@
+services:
+  video-booth-api:
+    build: .
+    container_name: video-booth-api
+    restart: unless-stopped
+    environment:
+      PORT: 8090
+      DATA_DIR: /data
+      PUBLIC_BASE_URL: https://booth.rakhayuda.my.id
+      RETENTION_DAYS: 60
+      MAX_VIDEO_BYTES: 1073741824
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - /DATA/MediaStorage/video-booth:/data

@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../data/booth_store.dart';
 import '../domain/models.dart';
 import 'google_auth.dart';
+import 'video_storage.dart';
 
 class DriveFailure implements Exception {
   const DriveFailure(this.message, {this.retryable = false});
@@ -17,7 +18,7 @@ class DriveFailure implements Exception {
   String toString() => message;
 }
 
-class DriveService {
+class DriveService implements VideoStorage {
   DriveService(this.credentials, {http.Client? client})
     : client = client ?? http.Client();
   final DriveCredentials credentials;

@@ -240,8 +240,8 @@ class _HomePageState extends State<HomePage> {
     padding: const EdgeInsets.all(20),
     children: [
       const SectionTitle(
-        'Akun Google Drive',
-        subtitle: 'Hasil video disimpan di akun operator.',
+        'Server video',
+        subtitle: 'Hasil video diunggah ke server Video Booth.',
       ),
       Card(
         child: Padding(
@@ -249,33 +249,18 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.add_to_drive, size: 38, color: lime),
+              const Icon(Icons.cloud_done_outlined, size: 38, color: lime),
               const SizedBox(height: 16),
               Text(
-                app.auth.email ?? 'Belum terhubung',
+                'Video Booth Server aktif',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
-                onPressed: app.auth.busy
-                    ? null
-                    : () async {
-                        try {
-                          await app.auth.connect();
-                          app.queue.kick();
-                        } catch (e) {
-                          if (mounted) showError(context, e);
-                        }
-                      },
-                icon: const Icon(Icons.login_rounded),
-                label: Text(
-                  app.auth.busy
-                      ? 'Menghubungkan…'
-                      : app.auth.email == null
-                      ? 'Hubungkan Google'
-                      : 'Perbarui izin Google',
-                ),
+                onPressed: null,
+                icon: const Icon(Icons.cloud_done_outlined),
+                label: const Text('Upload otomatis aktif'),
               ),
               if (app.auth.email != null)
                 TextButton(
@@ -288,11 +273,11 @@ class _HomePageState extends State<HomePage> {
                   },
                   child: const Text('Keluar dari Google'),
                 ),
-              if (!app.auth.configured)
+              if (app.auth.initializationError != null)
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Text(
-                    'Koneksi Google belum diaktifkan pada build ini. Event, rekam, dan render lokal tetap tersedia.',
+                    'Server upload belum siap. Event, rekam, dan render lokal tetap tersedia.',
                     style: TextStyle(color: Colors.amberAccent, height: 1.5),
                   ),
                 ),
