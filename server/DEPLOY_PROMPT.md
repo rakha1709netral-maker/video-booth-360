@@ -11,10 +11,21 @@ Sebelum perubahan:
 - backup `/etc/cloudflared/config.yml` ke file dengan timestamp;
 - pastikan folder `/DATA/MediaStorage/video-booth` tersedia dan memiliki izin untuk container.
 
-Deploy source dari repository:
+Deploy source dari repository. Gunakan folder kerja terpisah dan jangan mengubah folder website yang sudah ada:
 https://github.com/rakha1709netral-maker/video-booth-360.git
 
+APP_DIR=/home/rakhayuda/video-booth
+if [ -d "$APP_DIR/.git" ]; then
+  git -C "$APP_DIR" fetch origin
+  git -C "$APP_DIR" checkout main
+  git -C "$APP_DIR" pull --ff-only origin main
+else
+  git clone --branch main https://github.com/rakha1709netral-maker/video-booth-360.git "$APP_DIR"
+fi
+
 Gunakan file `server/docker-compose.yml` dari repository. Jalankan dari folder `server`:
+
+cd "$APP_DIR/server"
 
 sudo mkdir -p /DATA/MediaStorage/video-booth
 sudo docker compose build video-booth-api
