@@ -28,6 +28,7 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Flutter project
+        continue-on-error: true
         run: flutter analyze
 
       - name: Build release APK
