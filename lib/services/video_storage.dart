@@ -1,5 +1,4 @@
 import '../data/booth_store.dart';
-import '../domain/models.dart';
 
 abstract interface class VideoStorage {
   Future<void> prepareEvent(BoothStore store, String eventId);

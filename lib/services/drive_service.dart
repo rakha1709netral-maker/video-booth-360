@@ -104,6 +104,7 @@ class DriveService implements VideoStorage {
     }
   }
 
+  @override
   Future<void> prepareEvent(BoothStore store, String eventId) async {
     final pending = _eventPreparation[eventId];
     if (pending != null) return pending;
@@ -177,6 +178,7 @@ class DriveService implements VideoStorage {
     await store.updateEvent(eventId, {'folderUrl': url});
   }
 
+  @override
   Future<void> prepareSlots(
     BoothStore store,
     String eventId, {
@@ -238,6 +240,7 @@ class DriveService implements VideoStorage {
     );
   }
 
+  @override
   Future<void> upload(
     BoothStore store,
     String jobId,
