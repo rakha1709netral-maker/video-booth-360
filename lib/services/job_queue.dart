@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../data/booth_store.dart';
 import '../domain/models.dart';
+import 'drive_service.dart';
 import 'google_auth.dart';
 import 'media_engine.dart';
 import 'video_storage.dart';
