@@ -10,6 +10,6 @@ services:
       RETENTION_DAYS: 60
       MAX_VIDEO_BYTES: 1073741824
     ports:
-      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:8091:8090"
     volumes:
       - /DATA/MediaStorage/video-booth:/data

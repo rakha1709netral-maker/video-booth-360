@@ -40,12 +40,12 @@ sudo docker compose up -d video-booth-api
 
 Pastikan container `video-booth-api` hidup dan uji:
 
-curl -fsS http://127.0.0.1:8090/healthz
+curl -fsS http://127.0.0.1:8091/healthz
 
 Tambahkan hanya satu route baru pada `/etc/cloudflared/config.yml`, sebelum fallback 404. Jangan menulis file tanpa `sudo`, dan jangan menampilkan credential tunnel:
 
 - hostname: booth.rakhayuda.my.id
-  service: http://127.0.0.1:8090
+  service: http://127.0.0.1:8091
 
 Validasi konfigurasi:
 
